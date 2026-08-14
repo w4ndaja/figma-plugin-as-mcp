@@ -20,6 +20,14 @@ fresh machine. It is the setup counterpart of
 `/tool-routing` skill). `browseros` is also registered globally in the same
 file but is not part of this project's routing set.
 
+## Process layer
+
+GitHub Spec Kit (`/speckit-*` commands, `.specify/workflows/speckit/workflow.yml`)
+is the process layer: specify → plan → tasks → implement, with review gates.
+The providers below execute that workflow's tasks; they never bypass the
+ledger (`specs/<feature>/{spec,plan,tasks,research}.md`). Constitution
+`.specify/memory/constitution.md` Principle I ratifies this.
+
 ## The routing skill
 
 **Always load `/tool-routing` before calling any provider tool.** It is the

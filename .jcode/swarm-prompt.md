@@ -12,6 +12,15 @@ Spawned workers MUST use this repository's connected toolchain by default. It
 is the same toolchain this workspace's agents use; see docs/TOOLCHAIN.md for
 setup and per-provider verification.
 
+## Spec Kit process (Constitution Principle I)
+
+All work originates from the Spec Kit ledger —
+`specs/<feature>/{spec,plan,tasks,research}.md`. Asks → `/speckit-clarify` +
+`/speckit-specify`; planning → `/speckit-plan`; implementation →
+`/speckit-tasks` + `/speckit-implement`; research → `specs/<feature>/research.md`;
+completion → `/speckit-checklist` + `/speckit-analyze`. Never do ad-hoc work
+outside the ledger.
+
 ## Always load /tool-routing first
 
 Before calling any MCP provider tool, load the `/tool-routing` skill. It is the

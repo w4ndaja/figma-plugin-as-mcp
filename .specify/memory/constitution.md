@@ -1,50 +1,50 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# FreeMCP for Figma Constitution
+<!-- Spec Constitution: all agent work flows through the GitHub Spec Kit cycle -->
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Spec Kit Workflow (NON-NEGOTIABLE)
+Every ask, plan, implementation, and research item in this repository runs
+through **GitHub Spec Kit tools** (`/speckit-*` commands). No ad-hoc work
+outside the ledger:
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+- **Asks / features** → `/speckit-clarify` then `/speckit-specify` — keeps
+  `specs/<feature>/spec.md` current with requirements, FR refs, success criteria.
+- **Planning** → `/speckit-plan` — design artifacts, contracts, and phases into
+  `specs/<feature>/plan.md`.
+- **Implementation** → `/speckit-tasks` then `/speckit-implement` — the
+  dependency-ordered ledger in `specs/<feature>/tasks.md`; one task, one commit.
+- **Research** → captured during planning as `specs/<feature>/research.md`
+  (findings from `obscura` / web land there, not in chat-only notes).
+- **Verification** → `/speckit-checklist` + `/speckit-analyze` before claiming
+  completion; branch/commit hygiene via `/speckit-git-*`.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+## Artifact Boundaries
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+- `spec.md` — what and why (requirements, FR refs, success criteria)
+- `plan.md` — how (design artifacts, contracts, phased approach)
+- `tasks.md` — who does what: dependency-ordered task ledger
+- `research.md` — findings feeding the plan; cite sources
+- `checklists/requirements.md`, `quickstart.md` — executable validation
+  scenarios and acceptance gates
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+`specs/<feature>/{spec,plan,tasks,research}.md` are the authoritative records;
+chat messages and session notes are ephemeral.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Development Workflow
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
-
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
-
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- Spec Kit is the process layer (`.specify/workflows/speckit/workflow.yml`:
+  specify → plan → tasks → implement, with review gates).
+- The connected toolchain (`docs/TOOLCHAIN.md`, `/tool-routing`) executes Spec
+  Kit tasks — it never bypasses the ledger.
+- Every task reports evidence: tests run, typecheck, builds
+  (`docs/DEVELOPMENT.md`).
+- Run `/speckit-analyze` before marking a phase complete.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+Constitution supersedes all other practices. Amendments require documentation,
+approval, and a migration plan; amend via `/speckit-constitution`. All Spec Kit
+runs must verify compliance with Principle I.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-08-14 | **Last Amended**: 2026-08-14
