@@ -7,9 +7,11 @@ current plan.
 
 ## Developer toolchain (connected)
 
-This workspace's agents have four MCP providers available (registered via
-`~/.jcode/mcp.json`, all `shared: true`, plus this repo's `.vscode/settings.json`
-and `typescript-language-server` devDependency). See
+This workspace's agents have four MCP providers available:
+`codebase-memory-mcp`, `lsp`, and `obscura` are registered in
+`~/.jcode/mcp.json` (`shared: true`); `figma-mcp-bridge` is harness-managed
+(auto-connected). The repo pins `typescript-language-server` as a devDependency
+and wires it via `.vscode/settings.json`. See
 [docs/TOOLCHAIN.md](./docs/TOOLCHAIN.md) for setup and reproduction.
 
 **Always load the `/tool-routing` skill to decide which tool to call** — it is
