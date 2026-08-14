@@ -215,6 +215,7 @@ specs/001-freemcp-figma-bridge/   # Spec Kit artifacts: spec, plan, research, da
 | `docs/ARCHITECTURE.md` | Components, request lifecycle, long-poll internals, undo, codegen pipeline, security |
 | `docs/DEVELOPMENT.md` | Adding a tool, build/test workflow, Figma sandbox constraints, conventions |
 | `docs/TOOLCHAIN.md` | Connected agent tooling for Spec Kit runs: codebase-memory MCP, LSP provider, obscura, routing skill — setup + verification |
+| `skills.md` | Production-ready Figma design workflow for the bridge MCP: audit → tokens → components → screens, Auto Layout rules, verification gates, bridge limits |
 | `specs/001-freemcp-figma-bridge/spec.md` | Feature specification (FRs, user stories, success criteria) |
 | `specs/001-freemcp-figma-bridge/contracts/protocol.md` | HTTP long-poll bridge protocol contract |
 | `specs/001-freemcp-figma-bridge/contracts/tools.md` | MCP tool surface contract |

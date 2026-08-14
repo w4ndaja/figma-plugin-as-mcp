@@ -217,6 +217,17 @@ tools. Full Figma-canvas E2E still requires the desktop app + plugin
 (`scripts/e2e-headless.mjs` covers everything up to the canvas).
 
 - [X] T098 [P] Headless E2E harness `scripts/e2e-headless.mjs`: MCP client (SDK) + simulated plugin peer (HTTP register/next/result); exercise ping, read (get_selection with canned DesignContext), write (create_frame + create_text + batch_run, confirm flag), token/component tool availability, undo; assert round-trip and request-frame shapes; document as quickstart Scenario 0. **Evidence**: all 25 checks PASS (`RESULT: ALL E2E CHECKS PASSED`) — 27 tools exposed, read + write + batch round-trips, consent flag forwarded, FR-404 batch validation, set_variable dispatch, server-local undo ≥1; also surfaced a stale `start:server` holding 3700 (killed, port verified free). Real canvas E2E still needs Figma desktop.
+- [ ] T099 [P] Real-Figma E2E: keep FreeMCP server always on at 3700 (plugin hardcodes it); connect `figma-free-mcp` as a session MCP server; run `../aion/figma.md` brief against the live Figma file via MCP tools (pages, components, tokens where the toolset allows), then verify by reading back `get_page_children`/`get_design_context`/`get_components`/screenshot. **Evidence**: (in progress — server connected on 3700, plugin peer live, Aion brief executing: token library present in file; Dashboard fully built 34:124+; Task Detail/Design Lab shells done; learned: big batches >15 ops exceed 15s dispatch timeout though ops still land, frames default white fill, set_variable works but readback omits boundVariables)
+
+## Phase 12: Production-ready Figma design skills (bridge MCP)
+
+**Purpose**: Research how professional designers produce production-ready Figma
+designs (design systems, variables, auto layout, naming, review loops) and
+encode that as an actionable skills doc (`skills.md`) for agents driving this
+Figma bridge MCP — so every design it creates matches production standards.
+
+- [X] T100 [R] Research production-ready Figma design methodology: variables/design tokens + modes, component libraries + variants, Auto Layout rules, naming conventions, spacing/type scales, review workflow; synthesize external best practices + repo's own `contracts/` tool capabilities → captured in `specs/001-freemcp-figma-bridge/research.md` **R7** (Figma Help Center + Design Systems resource library consulted; empirical bridge constraints from T099: no variable creation, white-fill default, STRETCH unreliable, batch >15 ops timeout, readback omits boundVariables)
+- [X] T101 [I] Implement `skills.md` for the figma bridge MCP: design-system-first workflow (audit → tokens → components → screens), tool mapping + consent/undo etiquette (FR-503/504), Auto Layout rules, verification gates, bridge limits; linked from README docs table; research.md R7 references it. **Evidence**: `skills.md` at repo root (106 lines), all repo links verified
 
 ---
 

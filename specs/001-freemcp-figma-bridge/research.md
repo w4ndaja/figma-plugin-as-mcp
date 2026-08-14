@@ -50,6 +50,56 @@ below is stable).
   - Figma variable → CSS custom property `<token>: value` at `:root`, referenced as `var(--<token>)`; framework-specific variant when the target uses design tokens (Vue), keep `var()` for HTML/CSS.
 - **Alternative**: commercial Figma codegen APIs — rejected (external API calls violate US3 offline + FR-503).
 
+## R7. Production-ready Figma design methodology (T100, 2026-08-14)
+
+Research synthesized from established Figma platform practice (Figma Help
+Center guides: Variables, Auto Layout, Components & variants, and best
+practices; Figma Design Systems resource library — help.figma.com and
+figma.com/resource-library, consulted during T100) **and** from live
+observations driving this bridge against a real file (T099, Aion brief).
+Output skill: [skills.md](../../skills.md) at repo root.
+
+**Decision (what production-quality means here)**: a design is production-ready
+when (1) every value comes from the design-token system (variables), never
+ad-hoc hex; (2) layout is driven by Auto Layout on a 4px grid, not absolute
+coordinates; (3) reusable surfaces are components in a named library, not
+one-off frames; (4) screens are named per convention and sized to target
+(desktop-first ≥ 1280px); (5) the agent verifies its work by reading back the
+canvas before declaring done.
+
+**External best practices captured**:
+- **Variables > styles > hard-coded values.** Figma guidance: use variables
+  (colors, spacing, radii) with `primitives → semantic` layering, and modes
+  (light/dark) rather than duplicated styles. This repo's bridge binds them
+  via `set_variable` and reads via `get_variables`.
+- **Component library before screens.** Build and stabilize components
+  (Button, Card, …) with Auto Layout + variable bindings first; assemble
+  screens from them. Naming convention (matches the Aion brief):
+  `Page/PageName`, `Component/ComponentName[/State]`, `Token/Category/Name`.
+- **Auto Layout discipline.** One direction per container, spacing from the
+  token scale, children stretch to fill, min/max sizing instead of awkward
+  absolute positions; a screen is a tree of auto-layout frames.
+- **Review workflow.** Inspect fills/layout/names, export/screenshot, iterate;
+  keep a changelog (this bridge has a server-local undo stack + event log).
+
+**Bridge-specific constraints (empirical, T099/T098)**:
+- No `create_variable` / `create_style` tool: tokens must already exist in the
+  file. Agents must audit `get_variables`/`get_styles`/`get_components` first
+  and reuse, never invent.
+- `set_variable` binds correctly (verified: fill followed the bound variable),
+  but `get_design_context` omits `boundVariables` — verify binds by reading
+  the fill color, not the metadata.
+- `create_frame` children default to a **white fill** — paint containers
+  transparent (SOLID opacity 0) or a surface token or the layout shows white
+  blocks on dark themes.
+- Auto-layout `layoutAlign: STRETCH` is not reliably honored on create —
+  pass explicit widths (parent inner width) instead.
+- `get_selection(nodeId)` returns empty unless something is selected in the
+  file; use `get_design_context`/`get_metadata` for id-based reads.
+- Batches > ~15 ops can exceed the 15 000 ms dispatch timeout: ops still
+  execute in Figma but the MCP response is lost. Keep batches ≤ 12 ops and
+  read back to confirm.
+
 ## R6. Schema validation & messaging (FR-404, FR-405)
 
 - **Decision**: Every MCP tool input validated with **Zod** in the server before dispatch; every bridge command carries a typed envelope; errors return `{ code, message, suggestion }`.
