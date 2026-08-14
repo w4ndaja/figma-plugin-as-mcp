@@ -2,7 +2,7 @@
 
 This workspace's GitHub Spec Kit workflow
 (`.specify/workflows/speckit/workflow.yml` → `/speckit-implement`) runs inside
-coding agents that have four **connected MCP providers** plus a routing skill.
+coding agents that have four **configured MCP providers** plus a routing skill.
 This page documents what is wired, where it lives, and how to reproduce it on a
 fresh machine. It is the setup counterpart of
 [`DEVELOPMENT.md`](./DEVELOPMENT.md) (how to change the code).
@@ -17,7 +17,8 @@ fresh machine. It is the setup counterpart of
 | `figma-mcp-bridge` | Figma read/write/codegen (the product this repo builds) | Harness-managed (auto-connected) | `get_selection`, `get_design_context`, `get_variables`, `create_frame`, `batch_run`, `to_react` |
 
 `mt5-trading` is intentionally **excluded** from routing (see the
-`/tool-routing` skill).
+`/tool-routing` skill). `browseros` is also registered globally in the same
+file but is not part of this project's routing set.
 
 ## The routing skill
 
@@ -92,7 +93,7 @@ npm install           # installs typescript-language-server (devDependency)
 ### 4. Verify the wiring
 
 ```text
-mcp list                              # all four providers listed as Connected
+mcp list                              # codebase-memory-mcp, lsp, obscura Connected; figma-mcp-bridge ping responds but stays disconnected until the Figma desktop plugin is opened
 skill list                            # /tool-routing and /codebase-memory present
 skill load tool-routing               # routing skill loads cleanly
 ```
@@ -103,11 +104,13 @@ Per-provider smoke checks (see below for what each should return).
 
 ### codebase-memory (structural graph)
 
-1. `index_status(project="figma-plugin-as-mcp")` — is the repo indexed?
+1. `index_status(project="C-Users-User-code-figma-plugin-as-mcp")` — is the
+   repo indexed? (The `project` name is the repo path with separators replaced
+   by `-`; run `list_projects` on a fresh machine to confirm the exact name.)
 2. Not indexed → `index_repository(repo_path="<repo>", mode="fast", intent=...)`.
-3. `search_graph(project="figma-plugin-as-mcp", query="bridge host")` — find symbols.
-4. `trace_path(function_name="...", project="figma-plugin-as-mcp", direction="both")` — callers/callees.
-5. `detect_changes(project="figma-plugin-as-mcp", since="HEAD")` — impact of local work.
+3. `search_graph(project="C-Users-User-code-figma-plugin-as-mcp", query="bridge host")` — find symbols.
+4. `trace_path(function_name="...", project="C-Users-User-code-figma-plugin-as-mcp", direction="both")` — callers/callees.
+5. `detect_changes(project="C-Users-User-code-figma-plugin-as-mcp", since="HEAD")` — impact of local work.
 
 Gotchas: `query_graph` caps at 200 rows; `trace_path` needs exact names — run
 `search_graph` first; results paginate via `has_more` / `offset`.
@@ -137,8 +140,9 @@ Limitation (v0.2.0): no HTTP POST form navigation — use GET flows or
 ## Where the Spec Kit workflow consumes this
 
 - `AGENTS.md` — provider table + routing instruction on every session start
-  (kept outside the `<!-- SPECKIT START/END -->` managed block so agent-context
-  updates never wipe it).
+  (kept outside the agent-context managed `SPECKIT` block so context updates
+  never wipe it; the intro deliberately does not spell out the marker
+  comments, because the updater matches them by literal string).
 - `specs/001-freemcp-figma-bridge/tasks.md` — Phase 10 "Toolchain & Skill
   Integration" tasks record the wiring and the provider smoke tests.
 - `.claude/skills/tool-routing/SKILL.md` — canonical routing skill, mirrored to
