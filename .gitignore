@@ -7,3 +7,5 @@ coverage/
 Thumbs.db
 *.tmp
 *.swp
+.harness/
+packages/harness/dist/

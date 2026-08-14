@@ -1,0 +1,14 @@
+{
+  "name": "@figma-free-mcp/harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "vitest run", "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@helix-db/helix-db": "^3.0.4",
+    "@helix-db/helix-db-embedded": "^0.3.3",
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": { "@types/node": "^22.10.0" }
+}
