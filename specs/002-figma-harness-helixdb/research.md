@@ -65,9 +65,12 @@ build* are version/API specifics to confirm when implementation starts.
 
 - HelixDB stores vectors as properties; embeddings are computed client-side.
   The offline/air-gapped requirement rules out hosted embedding APIs.
-- *Verify at build*: a Windows-capable local embedding library for node
-  (e.g. transformers.js / fastembed) that runs without network and is small
-  enough for short texts (briefs, decisions, skill excerpts, node names).
+- **VERIFIED (spike, 2026-08-14, Windows x64, Node 24)**:
+  `@huggingface/transformers` (v3) + `Xenova/all-MiniLM-L6-v2` pipeline
+  `feature-extraction` with `{ pooling: "mean", normalize: true }` returns
+  384-dim vectors; first run downloads the model (~16s), afterwards it is
+  served from the local HF cache — so runtime stays offline after one-time
+  setup. Fallback for tests: deterministic `TestEmbedder` (no model).
 
 ## R4. Harness hosting approaches (trade-offs)
 
@@ -81,8 +84,9 @@ build* are version/API specifics to confirm when implementation starts.
   `LlmCpu` (LLM invocation) and `MemoryStore` (HelixDB access) — so approach 2
   (direct-provider daemon) is a later implementation of the same seams, not a
   rewrite.
-- *Verify at build*: jcode swarm can spawn a stateless worker whose context is
-  discarded per task (worker = one LLM session per task, bounded).
+- **VERIFIED (2026-08-14)**: `jcode run --json <message>` runs a single headless
+  session and exits, returning machine-readable JSON — this is `LlmCpu` impl A
+  (worker = `jcode run` process per task, context discarded on exit).
 
 ## R5. Design graph schema (memory model)
 
