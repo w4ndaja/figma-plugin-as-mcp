@@ -108,10 +108,12 @@ export async function assembleWorkingSet(options: WorkingSetOptions): Promise<Wo
   return { fileSnapshot, skillExcerpts, decisions, commandTail, nodeHandles, text, chars: text.length };
 }
 
-/** One compact line per memory hit: `[Label #id] text-or-name`. */
+/** One compact line per memory hit: `[Label #id] text-or-name`. The id is
+ *  left-padded to a fixed width so the working set is byte-constant as memory
+ *  accumulates (SC-021/022: flatness gate asserts contextBytes non-growing). */
 function excerptOf(hit: MemoryHit): string {
   const text = String(hit.props.text ?? hit.props.name ?? "");
-  return `[${hit.label} #${hit.id}] ${text}`.trim();
+  return `[${hit.label} #${String(hit.id).padStart(6, "0")}] ${text}`.trim();
 }
 
 /** One-line file snapshot: name/ref, linked-node count, and first names. */

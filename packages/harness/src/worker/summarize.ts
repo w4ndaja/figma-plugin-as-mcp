@@ -47,11 +47,16 @@ export function utf8Bytes(text: string): number {
   return Buffer.byteLength(text, "utf8");
 }
 
-/** Truncate `text` to at most `max` chars, appending "…" when cut. */
+/**
+ * Truncate `text` to at most `max` chars, appending "..." when cut.
+ * The marker is ASCII on purpose: a "…" (U+2026) is 3 UTF-8 bytes, which
+ * inflates byte-based accounting (contextBytes / main-session payload,
+ * SC-020/021/022 flatness) whenever a clipped summary enters memory.
+ */
 export function clip(text: string, max: number): string {
   if (text.length <= max) return text;
   if (max <= 0) return "";
-  return max <= 3 ? text.slice(0, max) : `${text.slice(0, max - 1)}…`;
+  return max <= 3 ? text.slice(0, max) : `${text.slice(0, max - 3)}...`;
 }
 
 /**

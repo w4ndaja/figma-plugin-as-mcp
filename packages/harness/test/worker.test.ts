@@ -262,7 +262,7 @@ describe("summarize (Task 10)", () => {
   it("buildSummary clips the summary to SUMMARY_MAX_CHARS", () => {
     const s = buildSummary({ ok: true, finalText: "x".repeat(1000), prompt: "p" });
     expect(s.summary.length).toBeLessThanOrEqual(SUMMARY_MAX_CHARS);
-    expect(s.summary.endsWith("…")).toBe(true);
+    expect(s.summary.endsWith("...")).toBe(true);
   });
 
   it("buildSummary rejects an empty ok:true result (retryable)", () => {

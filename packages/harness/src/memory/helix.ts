@@ -58,6 +58,11 @@ const INDEX_READY_TIMEOUT_MS = 15_000;
 /** Poll interval while waiting for an index build. */
 const INDEX_POLL_MS = 50;
 
+/** How many times to retry a write that lost an optimistic transaction. */
+const WRITE_CONFLICT_RETRIES = 2;
+/** Backoff between conflict retries (HelixDB in-memory engine settles fast). */
+const WRITE_CONFLICT_BACKOFF_MS = 10;
+
 /** `HARNESS_DATA_DIR` env, else `<repo>/.harness/data`. */
 export function defaultDataDir(): string {
   const fromEnv = process.env.HARNESS_DATA_DIR;
@@ -412,7 +417,21 @@ export class HelixMemoryStore implements MemoryStore {
   }
 
   private async sendWrite<R>(wb: WriteBatch): Promise<R> {
-    return this.client.query<R>(wb.toQueryRequest()).send();
+    // HelixDB write transactions are optimistic: back-to-back writes can lose
+    // the commit race with "Transaction error: transaction conflict". These are
+    // retryable, so re-send (≤ 2 retries, matching the gate policy) before
+    // surfacing the error to callers.
+    let lastErr: unknown;
+    for (let attempt = 0; attempt <= WRITE_CONFLICT_RETRIES; attempt++) {
+      try {
+        return await this.client.query<R>(wb.toQueryRequest()).send();
+      } catch (err) {
+        lastErr = err;
+        if (!/transaction conflict|transaction error/i.test(errorMessage(err))) throw err;
+        if (attempt < WRITE_CONFLICT_RETRIES) await sleep(WRITE_CONFLICT_BACKOFF_MS);
+      }
+    }
+    throw lastErr;
   }
 }
 
