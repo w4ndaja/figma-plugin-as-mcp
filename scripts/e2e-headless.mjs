@@ -8,13 +8,15 @@
 // shapes, consent flag, tool availability for the scenario's deliverables).
 //
 // Usage:  npm run build:server && node scripts/e2e-headless.mjs
+//         (when the always-on session server already holds 3700, run
+//          FREEMCP_PORT=3710 node scripts/e2e-headless.mjs to co-exist)
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = 3700;
+const PORT = Number(process.env.FREEMCP_PORT ?? 3700);
 const BASE = `http://127.0.0.1:${PORT}`;
 
 // ---- tiny HTTP plugin peer (mirrors packages/plugin BridgeClient) ----------
@@ -119,6 +121,7 @@ const transport = new StdioClientTransport({
   command: process.execPath,
   args: ["packages/server/dist/index.js"],
   cwd: REPO,
+  env: { ...process.env, FREEMCP_PORT: String(PORT) },
   stderr: "pipe",
 });
 

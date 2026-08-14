@@ -40,7 +40,9 @@ npm run build:server
 node scripts/e2e-headless.mjs     # expect "RESULT: ALL E2E CHECKS PASSED"
 ```
 
-Requires port 3700 free — stop any running `start:server` first.
+Requires port 3700 free — stop any running `start:server` first. To run
+alongside the always-on session server (which holds 3700), give the harness
+its own port: `FREEMCP_PORT=3710 node scripts/e2e-headless.mjs`.
 
 ## Scenario 1 — Read, no rate limits (US1, SC-001/003)
 
