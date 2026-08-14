@@ -23,7 +23,9 @@ the decision-first router across all providers. Summary:
 | Headless browser: docs, scrape, screenshots, rendered-state checks | `obscura` | `browser_navigate`, `browser_markdown`, `browser_search`, `browser_evaluate`, `browser_screenshot` |
 | Figma read/write/codegen (this project's bridge) | `figma-mcp-bridge` | `get_design_context`, `get_variables`, `create_frame`, `batch_run`, `to_react` |
 
-`mt5-trading` is intentionally excluded from routing.
+`mt5-trading` is intentionally excluded from routing. Spawned swarm/sub-agents
+default to this toolchain via `.jcode/swarm-prompt.md` (see
+[docs/TOOLCHAIN.md](./docs/TOOLCHAIN.md)).
 
 - **Code tasks**: `codebase-memory` first (graph beats grep), then `lsp` for
   exact hover/type/diagnostics before editing.

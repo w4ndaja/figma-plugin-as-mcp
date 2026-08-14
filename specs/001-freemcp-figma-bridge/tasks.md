@@ -201,6 +201,7 @@ in `AGENTS.md`. See `docs/TOOLCHAIN.md`.
 - [X] T093 [P] [Toolchain] Skills: keep `.claude/skills/tool-routing/SKILL.md` canonical and mirrored to `~/.jcode/skills/`; reload the harness so `/tool-routing` + `/codebase-memory` are loaded
 - [X] T094 [Toolchain] Smoke-test every provider: `codebase-memory` index_status/search, `lsp` start_lsp + diagnostics on `packages/server/src/bridge/host.ts`, `obscura` navigate/markdown, `figma-mcp-bridge` ping
 - [X] T095 [Toolchain] Full verification after integration: `npm test`, `npm run typecheck`, `npm run build:server`, `npm run build:plugin` all green
+- [X] T096 [Toolchain] Default toolchain for spawned swarm/sub-agents: per-project `.jcode/swarm-prompt.md` mandates `/tool-routing` + `codebase-memory`/`lsp`/`obscura` for every worker, with a parallel `tasks.md` contract (one task per worker, `detect_changes` before edits, `lsp` diagnostics before done, `obscura` for research, npm verification gates) and preserves model-routing defaults
 
 ---
 

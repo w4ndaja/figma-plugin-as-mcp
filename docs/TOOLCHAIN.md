@@ -33,6 +33,20 @@ over HTTP → `obscura`; design work → `figma-mcp-bridge`.
 `AGENTS.md` carries a condensed version of this table so every session —
 including `/speckit-implement` runs — sees the providers on startup.
 
+## Swarm / sub-agent defaults
+
+Spawned workers (swarm, `/subagent-driven-development`,
+`/dispatching-parallel-agents`) get the same toolchain by default. The
+per-project swarm prompt `.jcode/swarm-prompt.md` overrides the global
+`~/.jcode/swarm-prompt.md` (when present) for workers whose working directory
+is this repo. It mandates loading `/tool-routing` first, maps each provider to
+its domain, and defines the parallel `tasks.md` contract: one task per worker,
+`codebase-memory` `detect_changes` before edits, `lsp` diagnostics before
+claiming done, `obscura` for HTTP research, and the npm gates as evidence.
+
+To make it the default for every project on this machine, copy
+`.jcode/swarm-prompt.md` to `~/.jcode/swarm-prompt.md`.
+
 ## Reproduction on a fresh machine
 
 ### 1. Install the binaries
