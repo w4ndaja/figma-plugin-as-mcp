@@ -14,7 +14,12 @@ fresh machine. It is the setup counterpart of
 | `codebase-memory-mcp` | Structural code graph ("who calls X", architecture, impact) | `~/.jcode/mcp.json` (`shared: true`) + `~/.claude.json` top-level `mcpServers` | `search_graph`, `trace_path`, `get_code_snippet`, `get_architecture`, `detect_changes`, `query_graph` |
 | `lsp` | Live TypeScript language server (hover, completions, diagnostics, code actions) | `~/.jcode/mcp.json` (`shared: true`) + lsp-mcp bridge + this repo's `typescript-language-server` devDependency | `start_lsp`, `open_document`, `get_info_on_location`, `get_completions`, `get_diagnostics`, `get_code_actions` |
 | `obscura` | Headless browser (docs, scraping, screenshots, rendered-state checks) | `~/.jcode/mcp.json` (`shared: true`) | `browser_navigate`, `browser_markdown`, `browser_search`, `browser_evaluate`, `browser_screenshot` |
-| `figma-mcp-bridge` | Figma read/write/codegen (the product this repo builds) | Harness-managed (auto-connected) | `get_selection`, `get_design_context`, `get_variables`, `create_frame`, `batch_run`, `to_react` |
+| `figma-harness` | Figma read/write/codegen via detached harness (main session's only Figma surface) | `packages/harness` harness-control MCP server (stdio); `figma-mcp-bridge` stays configured for worker processes only (FR-620) | `figma.task`, `figma.recall`, `figma.status` |
+
+`figma-mcp-bridge` (the plugin-to-MCP bridge this repo builds) is no longer in
+the main session's routing set. The main session talks to Figma only through
+`figma-harness`: each `figma.task` spawns a stateless worker that connects to
+the bridge, so Figma tool results never enter the main conversation (FR-620).
 
 `mt5-trading` is intentionally **excluded** from routing (see the
 `/tool-routing` skill). `browseros` is also registered globally in the same
@@ -32,7 +37,8 @@ ledger (`specs/<feature>/{spec,plan,tasks,research}.md`). Constitution
 
 **Always load `/tool-routing` before calling any provider tool.** It is the
 decision-first router: code questions → `codebase-memory` then `lsp`; anything
-over HTTP → `obscura`; design work → `figma-mcp-bridge`.
+over HTTP → `obscura`; design work → `figma-harness`
+(`figma.task`/`figma.recall`/`figma.status`).
 
 - Repo copy: `.claude/skills/tool-routing/SKILL.md`
 - User copy (loaded globally by the harness): `~/.jcode/skills/tool-routing/SKILL.md` (identical)
@@ -115,7 +121,7 @@ npm install           # installs typescript-language-server (devDependency)
 ### 4. Verify the wiring
 
 ```text
-mcp list                              # codebase-memory-mcp, lsp, obscura Connected; figma-mcp-bridge ping responds but stays disconnected until the Figma desktop plugin is opened
+mcp list                              # codebase-memory-mcp, lsp, obscura, figma-harness Connected; figma-mcp-bridge appears only inside worker processes (FR-620)
 skill list                            # /tool-routing and /codebase-memory present
 skill load tool-routing               # routing skill loads cleanly
 ```
@@ -153,11 +159,45 @@ Gotchas: `query_graph` caps at 200 rows; `trace_path` needs exact names — run
 Limitation (v0.2.0): no HTTP POST form navigation — use GET flows or
 `browser_evaluate`-driven navigation.
 
-### figma-mcp-bridge (this project's product)
+### figma-harness (detached Figma surface)
 
-1. `ping` — health check; returns bridge connectivity + latency.
-2. `get_selection` / `get_design_context(nodeId)` to read a design.
-3. Writes require `confirm: true`; use `batch_run` for bulk.
+1. `figma.status` — plugin connected (bridge ping), last task, memory node counts.
+2. `figma.task(brief, fileRef?)` — spawn the worker, get the canonical summary
+   `{ ok, summary, nodeHandles, cost, contextBytes }`. All reads/writes happen
+   worker-side against `figma-mcp-bridge`.
+3. `figma.recall(question)` — compact memory hits with provenance.
+
+The bridge itself is reachable only from worker processes; see the [Figma
+harness](#figma-harness-detached--feature-002) section below.
+
+## Figma harness (detached — feature 002)
+
+`figma-harness` (harness-control, `packages/harness`) is the **only** Figma
+surface in the main LLM session. It exposes three tools:
+
+| Tool | Purpose |
+|------|---------|
+| `figma.task(brief, fileRef?)` | Spawn a stateless worker, await the canonical summary `{ ok, summary, nodeHandles, cost, contextBytes }`, return only that. The main session never sees Figma tool results (FR-620/621/622). |
+| `figma.recall(question, k?)` | Compact memory hits with provenance (what/where/when/why) from HelixDB (FR-623). |
+| `figma.status()` | Plugin connected (worker-side bridge ping), last task, memory node counts. |
+
+How it runs:
+
+- **Worker spawn**: each `figma.task` spawns a stateless worker via
+  `jcode run --json` (LlmCpu impl A). The worker's context is bounded and
+  discarded after the task.
+- **Data dir**: `.harness/data` at the repo root (env `HARNESS_DATA_DIR`
+  overrides). Embedded HelixDB on disk (`Client.embedded`, `kind: "disk"`),
+  **no Docker**, no external service (FR-610, SC-024).
+- **Seed**: `npm run seed:skills` reads the repo's `skills.md`, splits it into
+  sections, embeds locally, and writes idempotent `Skill` nodes (plan Task 7).
+- **Offline guarantee**: zero outbound calls; embeddings are computed locally;
+  all memory lives on disk (SC-024).
+- **Bridge access**: `figma-mcp-bridge` is configured only inside worker
+  processes spawned by the harness. The main session has no bridge tools
+  registered (FR-620).
+
+See [HARNESS.md](./HARNESS.md) for the full architecture and run guide.
 
 ## Where the Spec Kit workflow consumes this
 
@@ -167,5 +207,8 @@ Limitation (v0.2.0): no HTTP POST form navigation — use GET flows or
   comments, because the updater matches them by literal string).
 - `specs/001-freemcp-figma-bridge/tasks.md` — Phase 10 "Toolchain & Skill
   Integration" tasks record the wiring and the provider smoke tests.
+- `specs/002-figma-harness-helixdb/` — plan Task 14 (routing detach) and
+  `spec.md` FR-620 define the main-session/worker split; `quickstart.md` is
+  the manual E2E validation.
 - `.claude/skills/tool-routing/SKILL.md` — canonical routing skill, mirrored to
   `~/.jcode/skills/` for global availability.

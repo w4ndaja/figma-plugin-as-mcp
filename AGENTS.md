@@ -24,10 +24,13 @@ tools — no ad-hoc work outside the ledger (Constitution Principle I,
 
 This workspace's agents have four MCP providers available:
 `codebase-memory-mcp`, `lsp`, and `obscura` are registered in
-`~/.jcode/mcp.json` (`shared: true`); `figma-mcp-bridge` is harness-managed
-(auto-connected). The repo pins `typescript-language-server` as a devDependency
-and wires it via `.vscode/settings.json`. See
-[docs/TOOLCHAIN.md](./docs/TOOLCHAIN.md) for setup and reproduction.
+`~/.jcode/mcp.json` (`shared: true`); `figma-harness` (harness-control:
+`figma.task`/`figma.recall`/`figma.status`) is the main session's Figma
+surface. The `figma-mcp-bridge` server is reachable only by worker processes
+spawned by the harness, never by the main session (FR-620). The repo pins
+`typescript-language-server` as a devDependency and wires it via
+`.vscode/settings.json`. See [docs/TOOLCHAIN.md](./docs/TOOLCHAIN.md) for
+setup and reproduction.
 
 **Always load the `/tool-routing` skill to decide which tool to call** — it is
 the decision-first router across all providers. Summary:
@@ -37,7 +40,7 @@ the decision-first router across all providers. Summary:
 | Structural code graph ("who calls X", architecture, impact) | `codebase-memory-mcp` | `search_graph`, `trace_path`, `get_code_snippet`, `get_architecture`, `detect_changes`, `query_graph` |
 | Live TS type info, hover, completions, diagnostics | `lsp` | `start_lsp`, `open_document`, `get_info_on_location`, `get_diagnostics`, `get_code_actions` |
 | Headless browser: docs, scrape, screenshots, rendered-state checks | `obscura` | `browser_navigate`, `browser_markdown`, `browser_search`, `browser_evaluate`, `browser_screenshot` |
-| Figma read/write/codegen (this project's bridge) | `figma-mcp-bridge` | `get_design_context`, `get_variables`, `create_frame`, `batch_run`, `to_react` |
+| Figma read/write/codegen via detached harness (bridge is worker-only, FR-620) | `figma-harness` | `figma.task`, `figma.recall`, `figma.status` |
 
 `mt5-trading` is intentionally excluded from routing. Spawned swarm/sub-agents
 default to this toolchain via `.jcode/swarm-prompt.md` (see
