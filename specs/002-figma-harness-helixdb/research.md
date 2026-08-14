@@ -47,9 +47,19 @@ build* are version/API specifics to confirm when implementation starts.
 - **Persistence**: disk source is a plain filesystem path; embedded caches are
   bounded per profile (in-memory default). This satisfies "HelixDB as the
   disk" with no server, no HTTP, no Docker.
-- *Verify at build*: `@helix-db/helix-db-embedded` ships a prebuilt Windows
-  napi binary; embedded disk mode allows sequential single-writer access across
-  worker processes (tasks are serialized single-user, so one writer at a time).
+- **VERIFIED (spike, 2026-08-14, Windows x64, Node 24, no Docker)**:
+  `@helix-db/helix-db@3.0.4` + `@helix-db/helix-db-embedded@0.3.3` install and
+  load; `prebuilds/win32-x64/helixdb_uniffi.dll` ships prebuilt.
+  `Client.embedded({ kind: "disk", root, database })` opens; write/read via
+  `client.query(batch.toQueryRequest()).send()`; reopening the same disk source
+  retains data across process lifetimes. Gotchas:
+  1. disk `root` must exist and canonicalize — build with `resolve(join(dir))`
+     and `mkdirSync(root, { recursive: true })` before opening;
+  2. batches must be wrapped: `client.query(add.toQueryRequest())` — passing
+     the bare `WriteBatch`/`ReadBatch` throws `missing field request_type`.
+- *Verify at build*: sequential single-writer access across worker processes
+  (tasks are serialized single-user, so one writer at a time; reopen-before-
+  write pattern to test in Task 5 tests).
 
 ## R3. Local embedding (offline constraint, FR-502/503/US3)
 
