@@ -1,0 +1,12 @@
+{
+  "name": "FreeMCP Figma Bridge",
+  "id": "freemcp.figma.bridge",
+  "api": "1.0.0",
+  "main": "dist/main.js",
+  "editorType": ["figma"],
+  "capabilities": [],
+  "networkAccess": {
+    "allowedDomains": ["*"],
+    "reasoning": "Long-polls the local FreeMCP bridge server on http://127.0.0.1:3700 to exchange design data. Nothing is transmitted off-machine."
+  }
+}

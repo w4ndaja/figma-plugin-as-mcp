@@ -1,0 +1,12 @@
+{
+  "name": "@figma-free-mcp/plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node esbuild.mjs"
+  },
+  "dependencies": {
+    "@figma-free-mcp/contracts": "*"
+  }
+}

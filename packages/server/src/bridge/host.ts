@@ -1,0 +1,250 @@
+import { randomUUID } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  PROTOCOL_VERSION,
+  encode,
+  decode,
+  type BridgeMessage,
+  type RegisteredMessage,
+  type RegisterMessage,
+  type RequestMessage,
+  type ResultMessage,
+} from "@figma-free-mcp/contracts";
+
+// ponytail: transport is HTTP long-poll, not WebSocket — Figma's plugin sandbox
+// has no `WebSocket` global (only fetch). /next holds until a command is queued.
+
+const LONGPOLL_MS = 20_000;
+
+export type BridgeDispatch = {
+  dispatch(requestId: string, tool: string, params: unknown, confirm: boolean): Promise<unknown>;
+};
+
+type Pending = {
+  resolve: (data: unknown) => void;
+  reject: (err: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+};
+
+type Waiter = { res: ServerResponse; timer: ReturnType<typeof setTimeout> };
+
+export class BridgeHost {
+  private http: Server | null = null;
+  private peer: { id: string } | null = null;
+  private pending = new Map<string, Pending>();
+  private queue: RequestMessage[] = [];
+  private waiters: Waiter[] = [];
+  onPeerChange: (connected: boolean) => void = () => {};
+
+  constructor(
+    private port: number,
+    private timeoutMs = 15_000,
+  ) {}
+
+  start(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const server = createServer((req, res) => void this.onRequest(req, res).catch(() => this.reply(res, 500, "{}")));
+      server.on("error", (err) => {
+        console.error(`[bridge] http error: ${err.message}`);
+        reject(err);
+      });
+      server.on("upgrade", (req, socket) => socket.end()); // ignore stray ws upgrades
+      server.listen(this.port, "127.0.0.1");
+      server.on("listening", () => resolve());
+      this.http = server;
+    });
+  }
+
+  get boundPort(): number {
+    const addr = this.http?.address();
+    return typeof addr === "object" && addr ? addr.port : this.port;
+  }
+
+  stop() {
+    for (const w of this.waiters) {
+      clearTimeout(w.timer);
+      this.reply(w.res, 204, "");
+    }
+    this.waiters = [];
+    this.queue = [];
+    this.rejectAll(new Error("Bridge stopped"));
+    this.peer = null;
+    this.http?.close();
+    this.http = null;
+  }
+
+  get connected() {
+    return this.peer !== null;
+  }
+
+  async dispatch(requestId: string, tool: string, params: unknown, confirm: boolean): Promise<unknown> {
+    if (!this.peer) {
+      throw Object.assign(
+        new Error("No plugin connected. Open the FreeMCP Figma plugin to connect the bridge."),
+        {
+          code: "NO_PLUGIN",
+          suggestion:
+            "In Figma, run the FreeMCP Figma Bridge plugin (Plugins > Development). The plugin polls http://127.0.0.1:PORT automatically.",
+        },
+      );
+    }
+    const peer = this.peer;
+    return new Promise<unknown>((resolve, reject) => {
+      const msg: RequestMessage = {
+        version: PROTOCOL_VERSION,
+        type: "request",
+        id: randomUUID(),
+        peerId: peer.id,
+        requestId,
+        command: { tool, params },
+        confirm,
+      };
+      const timer = setTimeout(() => {
+        this.pending.delete(requestId);
+        reject(new Error(`Bridge request timed out after ${this.timeoutMs}ms`));
+      }, this.timeoutMs);
+      this.pending.set(requestId, { resolve, reject, timer });
+      this.queue.push(msg);
+      this.flush();
+    });
+  }
+
+  private flush() {
+    while (this.queue.length && this.waiters.length) {
+      const req = this.queue.shift()!;
+      const w = this.waiters.shift()!;
+      clearTimeout(w.timer);
+      this.reply(w.res, 200, encode(req));
+    }
+  }
+
+  private async onRequest(req: IncomingMessage, res: ServerResponse) {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    if (req.method === "OPTIONS") {
+      this.reply(res, 204, "");
+      return;
+    }
+    const path = (req.url ?? "/").split("?")[0];
+    if (req.method === "GET" && path === "/next") {
+      this.onNext(res);
+      return;
+    }
+    const body = await this.readBody(req);
+    if (req.method === "POST" && path === "/register") {
+      this.onRegister(body, res);
+      return;
+    }
+    if (req.method === "POST" && path === "/result") {
+      this.onResult(body, res);
+      return;
+    }
+    this.reply(res, 404, "{}");
+  }
+
+  private onRegister(raw: string, res: ServerResponse) {
+    let msg: BridgeMessage;
+    try {
+      msg = decode(raw);
+    } catch (err) {
+      this.reply(res, 400, JSON.stringify({ error: (err as Error).message }));
+      return;
+    }
+    if (msg.type !== "register") {
+      this.reply(res, 400, JSON.stringify({ error: "expected register message" }));
+      return;
+    }
+    // a (re)register signals a fresh connection — drop waiters from any previous peer
+    for (const w of this.waiters) {
+      clearTimeout(w.timer);
+      this.reply(w.res, 204, "");
+    }
+    this.waiters = [];
+    this.peer = { id: msg.id };
+    const reply: RegisteredMessage = {
+      version: PROTOCOL_VERSION,
+      type: "registered",
+      id: randomUUID(),
+      peerId: msg.id,
+      protocolVersion: PROTOCOL_VERSION,
+    };
+    this.onPeerChange(true);
+    this.reply(res, 200, encode(reply));
+  }
+
+  private onNext(res: ServerResponse) {
+    if (!this.peer) {
+      this.reply(res, 204, "");
+      return;
+    }
+    if (this.queue.length) {
+      this.reply(res, 200, encode(this.queue.shift()!));
+      return;
+    }
+    const waiter: Waiter = {
+      res,
+      timer: setTimeout(() => {
+        this.removeWaiter(waiter);
+        this.reply(res, 204, "");
+      }, LONGPOLL_MS),
+    };
+    this.waiters.push(waiter);
+  }
+
+  private removeWaiter(waiter: Waiter) {
+    const i = this.waiters.indexOf(waiter);
+    if (i !== -1) this.waiters.splice(i, 1);
+  }
+
+  private onResult(raw: string, res: ServerResponse) {
+    let msg: BridgeMessage;
+    try {
+      msg = decode(raw);
+    } catch {
+      this.reply(res, 204, "");
+      return;
+    }
+    if (msg.type === "result") {
+      const pending = this.pending.get(msg.requestId);
+      if (pending) {
+        this.pending.delete(msg.requestId);
+        clearTimeout(pending.timer);
+        if (msg.ok) pending.resolve(msg.data);
+        else {
+          const err = new Error(msg.error?.message ?? "Plugin returned an error") as Error & {
+            code?: string;
+            suggestion?: string;
+          };
+          err.code = msg.error?.code;
+          err.suggestion = msg.error?.suggestion;
+          pending.reject(err);
+        }
+      }
+    }
+    this.reply(res, 204, "");
+  }
+
+  private readBody(req: IncomingMessage): Promise<string> {
+    return new Promise((resolve, reject) => {
+      let data = "";
+      req.on("data", (chunk) => (data += chunk));
+      req.on("end", () => resolve(data));
+      req.on("error", reject);
+    });
+  }
+
+  private reply(res: ServerResponse, status: number, body: string) {
+    if (res.writableEnded) return; // stale waiter already answered by its timeout
+    res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end(body);
+  }
+
+  private rejectAll(err: Error) {
+    for (const [, p] of this.pending) {
+      clearTimeout(p.timer);
+      p.reject(err);
+    }
+    this.pending.clear();
+  }
+}
