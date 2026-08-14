@@ -1,6 +1,6 @@
 ---
 name: tool-routing
-description: Single routing reference for all connected MCP providers in this workspace. Use when deciding which tool to call for any task: code questions (codebase-memory-mcp graph, lsp language server), web or browser work (obscura), Figma design work (figma-mcp-bridge). Triggers on: which tool should I use, where do I look this up, hover or type or diagnostics for this file, search the codebase, who calls this function, browse the web, take a screenshot, extract a page, inspect or edit Figma nodes, read Figma variables or components, MCP tool selection, tool routing.
+description: "Single routing reference for all connected MCP providers in this workspace. Use when deciding which tool to call for any task: code questions (codebase-memory-mcp graph, lsp language server), web or browser work (obscura), Figma design work (figma-mcp-bridge). Triggers on: which tool should I use, where do I look this up, hover or type or diagnostics for this file, search the codebase, who calls this function, browse the web, take a screenshot, extract a page, inspect or edit Figma nodes, read Figma variables or components, MCP tool selection, tool routing."
 ---
 
 # Tool Routing — All Providers

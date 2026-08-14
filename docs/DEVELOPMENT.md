@@ -3,7 +3,9 @@
 How to change the code: prerequisites, build/test workflow, the esbuild
 bundles, adding a new MCP tool end to end, and the Figma plugin sandbox
 constraints that shape every design decision. Companion pieces:
-[`ARCHITECTURE.md`](./ARCHITECTURE.md) (deep technical reference) and
+[`ARCHITECTURE.md`](./ARCHITECTURE.md) (deep technical reference),
+[`TOOLCHAIN.md`](./TOOLCHAIN.md) (connected agent tooling — codebase-memory
+MCP, LSP provider, obscura, routing skill) and
 [`../README.md`](../README.md) (entry point, quickstart, tool reference).
 
 ## 1. Prerequisites

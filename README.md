@@ -189,8 +189,11 @@ npm run build:plugin    # esbuild bundle → packages/plugin/dist/main.js
 npm run start:server    # tsx dev run of the MCP server + bridge
 ```
 
-See **[docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md)** for the developer guide
-(add a tool, build pipeline, sandbox constraints) and
+Coding agents in this repo additionally have **codebase-memory MCP, an LSP
+provider, and obscura browser tools** connected for Spec Kit workflow runs —
+see **[docs/TOOLCHAIN.md](./docs/TOOLCHAIN.md)** for the wiring and
+reproduction. See **[docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md)** for the
+developer guide (add a tool, build pipeline, sandbox constraints) and
 **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** for the deep technical
 reference.
 
@@ -211,6 +214,7 @@ specs/001-freemcp-figma-bridge/   # Spec Kit artifacts: spec, plan, research, da
 |-----|----------------|
 | `docs/ARCHITECTURE.md` | Components, request lifecycle, long-poll internals, undo, codegen pipeline, security |
 | `docs/DEVELOPMENT.md` | Adding a tool, build/test workflow, Figma sandbox constraints, conventions |
+| `docs/TOOLCHAIN.md` | Connected agent tooling for Spec Kit runs: codebase-memory MCP, LSP provider, obscura, routing skill — setup + verification |
 | `specs/001-freemcp-figma-bridge/spec.md` | Feature specification (FRs, user stories, success criteria) |
 | `specs/001-freemcp-figma-bridge/contracts/protocol.md` | HTTP long-poll bridge protocol contract |
 | `specs/001-freemcp-figma-bridge/contracts/tools.md` | MCP tool surface contract |

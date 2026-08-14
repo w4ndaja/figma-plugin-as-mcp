@@ -185,6 +185,25 @@ Workspace monorepo (see plan.md): `packages/contracts/src/`, `packages/server/sr
 
 ---
 
+## Phase 10: Toolchain & Skill Integration (Agent Tooling)
+
+**Purpose**: Wire the agent toolchain — `codebase-memory-mcp`, the `lsp`
+language-server provider, `obscura` browser tools, and the `/tool-routing`
+skill — into this Spec Kit workflow so every `/speckit-implement` session has
+code-intel + browsing for the testing and implementation phases. Providers are
+registered machine-globally (`~/.jcode/mcp.json`, `shared: true`); the repo
+declares the LSP devDependency, documents the setup, and surfaces the routing
+in `AGENTS.md`. See `docs/TOOLCHAIN.md`.
+
+- [X] T090 [Toolchain] Add provider table + `/tool-routing` instruction to `AGENTS.md` (outside the SPECKIT-managed block so agent-context updates preserve it)
+- [X] T091 [P] [Toolchain] Author `docs/TOOLCHAIN.md`: provider inventory, `~/.jcode/mcp.json` snippets, LSP wiring via `typescript-language-server` devDependency, skill locations, verification steps
+- [X] T092 [P] [Toolchain] Link `docs/TOOLCHAIN.md` from `README.md` (Development + docs index) and `docs/DEVELOPMENT.md` (companion docs)
+- [X] T093 [P] [Toolchain] Skills: keep `.claude/skills/tool-routing/SKILL.md` canonical and mirrored to `~/.jcode/skills/`; reload the harness so `/tool-routing` + `/codebase-memory` are loaded
+- [X] T094 [Toolchain] Smoke-test every provider: `codebase-memory` index_status/search, `lsp` start_lsp + diagnostics on `packages/server/src/bridge/host.ts`, `obscura` navigate/markdown, `figma-mcp-bridge` ping
+- [X] T095 [Toolchain] Full verification after integration: `npm test`, `npm run typecheck`, `npm run build:server`, `npm run build:plugin` all green
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
