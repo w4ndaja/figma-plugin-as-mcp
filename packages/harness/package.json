@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed:skills": "tsx src/memory/seed.ts"
   },
   "dependencies": {
     "@helix-db/helix-db": "^3.0.4",
@@ -15,6 +16,7 @@
     "@huggingface/transformers": "^4.2.0"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0"
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.12"
   }
 }

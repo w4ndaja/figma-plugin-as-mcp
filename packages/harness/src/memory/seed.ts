@@ -16,15 +16,15 @@
  *   node packages/harness/src/memory/seed.ts        # or: npx tsx ...
  *   HARNESS_DATA_DIR=<dir> node packages/harness/src/memory/seed.ts
  */
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Embedder } from "./embed.js";
 import { LocalEmbedder } from "./embed.js";
 import { openHelixMemory, splitSections } from "./helix.js";
 
 export interface SeedOptions {
-  /** Path to the skills markdown file. Defaults to <cwd>/skills.md. */
+  /** Path to the skills markdown file. Defaults to repo-root skills.md. */
   skillsPath?: string;
   /** HelixDB disk root. Defaults to HARNESS_DATA_DIR or <repo>/.harness/data. */
   dataDir?: string;
@@ -43,9 +43,22 @@ export interface SeedResult {
   sections: string[];
 }
 
-/** Resolve the default skills file location (repo-root skills.md). */
+/**
+ * Resolve the default skills file location: the repo-root `skills.md`.
+ * `npm run` sets CWD to the workspace dir (`packages/harness`), so walk up
+ * from CWD to the first ancestor that actually contains `skills.md`, and fall
+ * back to this file's own repo layout (`../../../../skills.md`).
+ */
 export function defaultSkillsPath(): string {
-  return resolve(join(process.cwd(), "skills.md"));
+  let dir = resolve(process.cwd());
+  for (;;) {
+    const candidate = join(dir, "skills.md");
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return fileURLToPath(new URL("../../../../skills.md", import.meta.url));
 }
 
 /**
