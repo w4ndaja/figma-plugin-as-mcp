@@ -206,6 +206,20 @@ in `AGENTS.md`. See `docs/TOOLCHAIN.md`.
 
 ---
 
+## Phase 11: E2E Verification — ../aion/figma.md scenario
+
+**Purpose**: Use the Aion interface design brief (`../aion/figma.md`, Aion
+project) as the test scenario for the FreeMCP Figma bridge: build server +
+plugin, then verify the full pipeline headlessly — MCP stdio → Router →
+BridgeHost → HTTP long-poll → plugin peer → result — mapping the brief's
+deliverables (pages, components, design tokens, batch ops, consent/undo) to
+tools. Full Figma-canvas E2E still requires the desktop app + plugin
+(`scripts/e2e-headless.mjs` covers everything up to the canvas).
+
+- [X] T098 [P] Headless E2E harness `scripts/e2e-headless.mjs`: MCP client (SDK) + simulated plugin peer (HTTP register/next/result); exercise ping, read (get_selection with canned DesignContext), write (create_frame + create_text + batch_run, confirm flag), token/component tool availability, undo; assert round-trip and request-frame shapes; document as quickstart Scenario 0. **Evidence**: all 25 checks PASS (`RESULT: ALL E2E CHECKS PASSED`) — 27 tools exposed, read + write + batch round-trips, consent flag forwarded, FR-404 batch validation, set_variable dispatch, server-local undo ≥1; also surfaced a stale `start:server` holding 3700 (killed, port verified free). Real canvas E2E still needs Figma desktop.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

@@ -27,6 +27,21 @@ Add to the AI client's MCP config (STDIO):
 { "command": "node", "args": ["packages/server/dist/index.js"] }
 ```
 
+## Scenario 0 — Headless pipeline check (no Figma needed)
+
+Runs the whole bridge with a simulated plugin peer, using the Aion interface
+brief (`../aion/figma.md`) as the scenario: confirms the MCP stdio → Router →
+BridgeHost → HTTP long-poll → peer → result round-trip, consent flags
+(FR-504), batch op re-validation (FR-404), design-token dispatch, and
+server-local undo (FR-403) without opening Figma. Everything up to the canvas.
+
+```bash
+npm run build:server
+node scripts/e2e-headless.mjs     # expect "RESULT: ALL E2E CHECKS PASSED"
+```
+
+Requires port 3700 free — stop any running `start:server` first.
+
 ## Scenario 1 — Read, no rate limits (US1, SC-001/003)
 
 1. Open test file, select a frame with nested layers.
