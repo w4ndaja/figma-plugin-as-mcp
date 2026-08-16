@@ -10,6 +10,7 @@
     "build:plugin": "node packages/plugin/esbuild.mjs",
     "start:server": "tsx packages/server/src/index.ts",
     "build:server": "node packages/server/esbuild.mjs",
+    "build:harness": "node packages/harness/esbuild.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

@@ -1,0 +1,21 @@
+{
+  "servers": {
+    "figma-mcp-bridge": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\User\\code\\figma-plugin-as-mcp\\packages\\server\\dist\\index.js"
+      ],
+      "shared": true
+    },
+    "figma-memory": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\User\\code\\figma-plugin-as-mcp\\packages\\harness\\dist\\memory.js"
+      ],
+      "env": {
+        "HARNESS_DATA_DIR": "C:\\Users\\User\\code\\figma-plugin-as-mcp\\.harness\\data"
+      },
+      "shared": true
+    }
+  }
+}
