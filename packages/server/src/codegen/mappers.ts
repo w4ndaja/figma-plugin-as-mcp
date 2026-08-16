@@ -69,7 +69,7 @@ export function textToCss(ctx: DesignContext): Record<string, string> {
 
 export function designToEl(ctx: DesignContext): El {
   const style: Record<string, string> = {};
-  for (const fill of ctx.fills) Object.assign(style, paintToCss(fill));
+  for (const fill of ctx.fills ?? []) Object.assign(style, paintToCss(fill));
   if (ctx.layout && ctx.layout.mode !== "NONE") Object.assign(style, layoutToCss(ctx.layout));
   if (ctx.text) Object.assign(style, textToCss(ctx));
 
@@ -79,7 +79,7 @@ export function designToEl(ctx: DesignContext): El {
   return {
     tag: "div",
     style,
-    children: ctx.children.map(designToEl),
+    children: (ctx.children ?? []).map(designToEl),
   };
 }
 
@@ -87,11 +87,16 @@ const kebab = (name: string) =>
   name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase().replace(/[^a-z0-9-]+/g, "-");
 
 // FR-305: Figma variable bindings → CSS custom properties. Returns { cssVars: "…", varRefs: Record<prop,var()> }.
-export function mapVariables(bindings: Record<string, string>, variables: VariableMapping[]) {
+export function mapVariables(
+  bindings: Record<string, string> | null | undefined,
+  variables: VariableMapping[],
+) {
   const byId = new Map(variables.map((v) => [v.figmaVariableId, v]));
   const varRefs: Record<string, string> = {};
   const root: string[] = [];
-  for (const [prop, variableId] of Object.entries(bindings)) {
+  // Live-E2E finding (Task 15): DesignContext root may lack variableBindings
+  // (bindings live per-node), so tolerate undefined instead of throwing.
+  for (const [prop, variableId] of Object.entries(bindings ?? {})) {
     const v = byId.get(variableId);
     if (!v) continue;
     const name = kebab(v.name);
