@@ -167,6 +167,8 @@ describe.skipIf(!helixOk)("schema validation", () => {
 });
 
 describe.skipIf(!helixOk)("figma.recall with seeded memory (FR-623, SC-023)", () => {
+  // Real HelixDB record + seedSkills + recall; 5s default times out under
+  // parallel-suite CPU contention, so allow 30s (SC-023).
   it("returns compact hits with provenance", async () => {
     const { server, store } = await makeHarness(new MockBridge(true));
     try {
@@ -202,7 +204,7 @@ describe.skipIf(!helixOk)("figma.recall with seeded memory (FR-623, SC-023)", ()
     } finally {
       await store.close();
     }
-  });
+  }, 30_000);
 });
 
 describe.skipIf(!helixOk)("figma.status (bridge seam + memory)", () => {
@@ -241,7 +243,7 @@ describe.skipIf(!helixOk)("figma.status (bridge seam + memory)", () => {
     } finally {
       await store.close();
     }
-  });
+  }, 30_000);
 
   it("reports disconnected when the bridge ping fails, without failing the tool", async () => {
     const { server, store } = await makeHarness(new MockBridge(false, true));
@@ -285,5 +287,5 @@ describe.skipIf(!helixOk)("figma.task runs the worker (FR-622)", () => {
     } finally {
       await store.close();
     }
-  });
+  }, 30_000);
 });
