@@ -49,18 +49,74 @@ bridge can and cannot do (verified empirically, see
 - Spacing scale and radii from tokens; type sizes from the brief's scale
   (12/14/16/20/24/32). Fonts: load Inter for UI, JetBrains Mono for code.
 
+### Design language (Aion — GitHub-dark × Linear)
+
+Every value comes from tokens; never invent colors/radii on the fly.
+
+- **Elevation**: L0 = page `bg/primary`; L1 = surface + 1px
+  `border/default` + `radius/large` (cards, panels, sidebar); L2 = overlay
+  (dim 0.55) + `DROP_SHADOW 0 8 24 rgba(0,0,0,.5)` (command palette, modals)
+  via `set_effect`.
+- **Layout**: desktop-first 1280 px; 240 px sidebar column; content column
+  ~1040 px with 24 px padding; 4 px grid, section spacing 24.
+- **Type**: Inter 12/13/14/16/20/24, weights 400/500/600/700. Page title
+  24/700, section 20/600, body 14/400, meta 12. JetBrains Mono 11/12 for
+  code, diffs, terminal, tokens.
+- **Status semantics**: running = blue, complete = green, review = purple,
+  paused = yellow, error = red; 8 px dots.
+- **Active nav state**: blue-tint fill (blue 15%) + text/primary (500).
+  Hover = surface + border (document in code, not a separate node).
+- **Push buttons**: Primary = blue fill + white text; Secondary = surface +
+  border; Ghost = borderless secondary text; Danger = red fill + white.
+- **Cards are flat** (L1), not raised: border-only elevation in dark mode.
+- **Backgrounds must match tokens.** Every FRAME/COMPONENT fill is one of:
+  `bg/primary`, `bg/surface`, a `color/*` (solid or tinted via opacity), or
+  transparent (SOLID, opacity 0) for layout wrappers. A default white fill
+  is a defect — `get_design_context` must never show un-tokenized whites on
+  page components.
+
 ## 3. Components before screens
 
 - Build the library first with `create_component`: Button, Card, Toast,
-  Sidebar, CommandPalette, etc. Components get Auto Layout + token-bound
+  SidebarItem, Tab, StatusDot, StatusPill, MessageBubble, ToolCall,
+  TaskCard, TopBar, Sidebar, etc. Components get Auto Layout + token-bound
   fills, children attach via `parent`.
 - Name per convention (matches the Aion brief):
   `Component/ComponentName[/State]`, `Page/PageName`, `Token/Category/Name`.
+- **Chrome is a component, never inline.** Every page is composed from
+  component instances:
+  - `Component/Sidebar/<Page>` — one component per active page
+    (`Sidebar/Dashboard`, `Sidebar/Tasks`, `Sidebar/DesignLab`,
+    `Sidebar/MemoryManager`, `Sidebar/Settings`, `Sidebar/AuditLog`). The
+    bridge cannot author variant sets (`COMPONENT_SET`), so "variants" are
+    separate components named by state — the standard workaround, and they
+    behave like variants for instancing.
+  - `Component/TopBar` — title/subtitle block + one primary button; override
+    `Title`, `Subtitle`, `Label` per page. **Must be created FIXED
+    `992×56`** (`counterAxisSizing`/`primaryAxisSizing: FIXED`); a
+    content-sized TopBar pushes the action off the right edge and is a bug,
+    not a variant.
+  - **Every page needs a header.** Either a `TopBar` instance spanning the
+    content column or a named, documented specialized header (e.g.
+    `Header` on TaskDetail/SyncLog for multi-action top bars). Never leave a
+    page's content starting without a topbar zone — create the header first,
+    then add sections below.
+  - Pages attach the Sidebar/TopBar instances as canvas overlays
+    (`parent` = page id, absolute x/y) and reserve space on the page frame
+    via `set_auto_layout` padding (sidebar 240 left; topbar ~96 top). This
+    is required because child order in Auto Layout is append-only.
 - States/variants: the toolset has no variant builder — represent states
   with duplicates + overrides (`duplicate_node`, `apply_fill`, text
   changes) and note it in the changelog.
 - Reuse library components on screens with `create_component_instance`
   (componentKey from `get_components`) instead of rebuilding frames.
+- **Text overflow rules** (prevent clipped text):
+  - Create body/paragraph text with `textAutoResize: "HEIGHT"` so overlay
+    overrides wrap instead of spilling out of the frame.
+  - Prune copy to one line for fixed-width capsules: button labels
+    (≤ 18 chars), tokens, status pills, file rows.
+  - `create_text` has no post-hoc size editor — recreate the node if a
+    string changes length materially.
 
 ## 4. Auto Layout discipline
 
@@ -74,9 +130,17 @@ bridge can and cannot do (verified empirically, see
 ## 5. Screens (pages)
 
 - Desktop-first, min 1280 px; content column ~1040 px with 24 px padding;
-  sidebar 240 px (fixed left, surface fill, 1 px border).
-- Structure: `Page/<Name>` frame (HORIZONTAL) → `Sidebar` (VERTICAL) +
-  `Content` (VERTICAL); content = title row + section rows + lists.
+  sidebar 240 px (fixed left, surface fill).
+- Compose pages from **component instances**, never inline chrome:
+  `Page/<Name>` frame → `Content` (VERTICAL) + `Sidebar/<Page>` and
+  `TopBar` instances placed as overlays (see §3). Content = TopBar space +
+  section rows + lists. TaskDetail and SyncLog headers are specialized and
+  stay custom.
+- Keep a **`DesignSystem` library board** (single auto-layout frame holding
+  labeled section rows of component *instances*). Never hand-place
+  components in a loose grid — Auto Layout rows prevent overlap and let the
+  board stay a reliable spec sheet. New components are added as instances
+  there on every build.
 - Paint every container: frames default to a **white fill**. Use the page
   `bg/primary` for the page, `bg/surface` for cards/sidebar, and
   transparent (SOLID, opacity 0) for pure layout wrappers, or the design
@@ -91,16 +155,27 @@ bridge can and cannot do (verified empirically, see
 1. `get_page_children` — expected pages/components exist with correct names.
 2. `get_design_context` on a representative page — fills use token values,
    Auto Layout present, no white-fill wrappers, children nested correctly.
-3. `get_components` — library components registered.
+   Every page must contain a header (TopBar instance or named specialized
+   header) as its topmost content element.
+3. `get_components` — library components registered, including
+   `Component/Sidebar/<Page>` variants and `Component/TopBar` (TopBar must
+   be 992 wide — content-sized chrome is a fail).
 4. `get_screenshot` of the flagship page — visually confirm.
-5. `undo` policy: revert any accidental write from the server stack.
-6. If the bridge peer is not connected (plugin not open in Figma), reads
+5. `DesignSystem` board holds auto-layout instances of every component
+   (no loose overlapping components on canvas).
+6. `undo` policy: revert any accidental write from the server stack.
+7. If the bridge peer is not connected (plugin not open in Figma), reads
    fail with `NO_PLUGIN` — never fake results; report the blocker.
 
 ## 7. Limits (out of scope for this bridge)
 
-- Creating variables/styles/variant sets/prototype wiring.
+- Creating variables/styles/variant sets/prototype wiring
+  (`COMPONENT_SET` unavailable — state "variants" are separate components).
+- Resizing or renaming an existing node (`create_*` sizing is final;
+  create at the final size, e.g. sidebar components at page height).
 - Image fills from URLs (`IMAGE` needs a Figma imageHash) and MP4 exports.
+- Reordering children of an Auto Layout frame (append-only) — hence chrome
+  instances are placed as canvas overlays instead of appended.
 - `get_selection(nodeId)` without an active selection.
 - Codegen (`to_react`/`to_vue`/`to_html`) maps Auto Layout + variable
   bindings; verify outputs against the actual nodes.

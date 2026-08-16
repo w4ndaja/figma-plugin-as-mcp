@@ -131,6 +131,7 @@ Workspace monorepo (see plan.md): `packages/contracts/src/`, `packages/server/sr
 - [X] T054 [US4] Server: `to_react`, `to_vue`, `to_html` handlers in `packages/server/src/tools/codegen.ts`
 - [X] T055 [US4] Server: register codegen tools in `packages/server/src/tools/index.ts`
 - [X] T056 [US4] Unit test: codegen mappers (flexbox mapping, variable→token) in `packages/server/test/codegen.test.ts`
+- [ ] T057 [P] [US4] Codegen verification harness: compile generated React/Vue/HTML (tsc/vite build) and screenshot-diff rendered output against the Figma export on 3 fixture components; assert < 5% pixel difference in `packages/server/test/codegen-verify.test.ts` (SC-005)
 
 **Checkpoint**: US4 verified — design-to-code for all three targets.
 
@@ -145,7 +146,7 @@ Workspace monorepo (see plan.md): `packages/contracts/src/`, `packages/server/sr
 ### Implementation for User Story 5
 
 - [X] T060 [P] [US5] Add `bin` entry + publish `server` as `@figma-free-mcp/server` (npx runnable) in `packages/server/package.json`
-- [X] T061 [P] [US5] Auto-launch/connect UX: print plugin connect instructions + start HTTP long-poll host on `start:server` in `packages/server/src/index.ts`
+- [X] T061 [P] [US5] Auto-launch/connect UX: print plugin connect instructions (port 127.0.0.1:3700 + plugin import steps) + start HTTP long-poll host on `start:server` in `packages/server/src/index.ts` (verified in quickstart Scenario 6)
 - [X] T062 [P] [US5] Onboarding: MCP config snippet + troubleshooting README at repository root `README.md`
 - [X] T063 [US5] Actionable error messages with troubleshooting links across tools in `packages/server/src/tools/` (FR-405)
 

@@ -84,6 +84,8 @@ its own port: `FREEMCP_PORT=3710 node scripts/e2e-headless.mjs`.
 2. *"Generate React"* → `to_react` outputs JSX with Tailwind classes; verify
    `flex` direction/gap/padding result from Auto Layout mapping and
    `var(--token)` from variable bindings. Repeat for `to_vue`, `to_html`.
+3. Run the codegen verification harness (T057) and confirm < 5% pixel diff on
+   the 3-component fixture set (SC-005).
 
 ## Health
 

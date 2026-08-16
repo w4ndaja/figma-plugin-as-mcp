@@ -38,7 +38,7 @@
 
 1. **Given** a blank Figma canvas, **When** user prompts "create a card component with title, description, and action button", **Then** system creates a properly structured frame with all three elements using Auto Layout
 2. **Given** an existing design, **When** user requests "duplicate this button and change to red", **Then** system clones the element and applies the requested color modification
-3. **Given** multiple write operations queued, **When** creating 50+ elements, **Then** system batches operations to prevent UI lag and completes within 3 seconds
+3. **Given** multiple write operations queued, **When** creating 100+ elements via `batch_run`, **Then** system batches operations to prevent UI lag and completes within 3 seconds (FR-208, SC-004)
 4. **Given** a design system with published components and variables, **When** user requests "insert a primary button bound to our brand color", **Then** system creates a `create_component_instance` by key and binds its fill to a color variable (FR-209, FR-211)
 
 ---
@@ -85,8 +85,8 @@
 
 **Acceptance Scenarios**:
 
-1. **Given** a new user with Figma Desktop installed, **When** running `npx @figma-free-mcp/server`, **Then** plugin automatically launches and connects within 30 seconds
-2. **Given** Claude Desktop is installed, **When** adding config entry, **Then** MCP tools appear in Claude's interface immediately without restart
+1. **Given** a new user with Figma Desktop installed, **When** running `npx @figma-free-mcp/server`, **Then** the server prints one-time plugin import instructions, starts the local bridge on 127.0.0.1:3700, and the user completes import + first MCP interaction within 5 minutes (SC-007)
+2. **Given** Claude Desktop is installed, **When** adding config entry and reloading the MCP client, **Then** MCP tools appear and respond to `ping`
 3. **Given** first-time setup, **When** any error occurs, **Then** system displays actionable error messages with troubleshooting links
 
 ---
@@ -171,8 +171,8 @@
 - **SC-001**: Users can perform unlimited design read operations without encountering rate limits (0 HTTP 429 errors)
 - **SC-002**: System achieves 5,000+ plugin installs on Figma Community within first month of launch
 - **SC-003**: Read operations (get_selection, get_design_context) return results in under 500ms for files with < 1000 nodes
-- **SC-004**: Write operations creating 100 frames complete in under 3 seconds without UI blocking
-- **SC-005**: Generated code (React/Vue/HTML) from selected designs compiles and renders with 95%+ visual accuracy
+- **SC-004**: Batching 100+ write operations completes in under 3 seconds without UI blocking (FR-208)
+- **SC-005**: Generated code (React/Vue/HTML) from selected Auto Layout designs with variable bindings compiles and renders within 5% pixel difference of the Figma export (verified by screenshot comparison on 3 representative fixture components)
 - **SC-006**: Plugin maintains average user rating of 4.7/5 stars on Figma Community
 - **SC-007**: New users complete installation and first successful MCP interaction within 5 minutes
 - **SC-008**: System covers 90%+ of official Figma MCP tool signatures within 3 months of launch
