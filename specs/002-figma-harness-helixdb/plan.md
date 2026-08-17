@@ -267,6 +267,14 @@ modify root `package.json` workspaces, root `vitest.config.ts` include.
 > the current impl A worker never needs the memory MCP. The server remains
 > built + unit-tested (T012) and is available to the future daemon (impl B),
 > where provider tool-name policy is under our control.
+>
+> **Impl deviation (2026-08-17, T015 Blocker A — bridge split, FR-620)**: the
+> main bridge is no longer per-worker. `src/bridge/supervisor.ts` enforces
+> exactly one main bridge per user (`~/.figma-bridge-mcp/pid`); the
+> worker-facing MCP entry (`dist/worker.js`) is a thin client that reuses or
+> spawns that one bridge and forwards tools over `POST /dispatch`. This
+> removes the port-3700 contention that blocked the parallel 5-task E2E.
+> Task 9's single bridge instance is shared across workers by design.
 
 ### Task 13: Flatness E2E gate
 
