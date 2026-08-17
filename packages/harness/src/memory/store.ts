@@ -40,6 +40,22 @@ export interface MemoryRecordResult {
 export interface RecallOptions {
   /** Top-k hits to return. Defaults to 5. */
   k?: number;
+  /**
+   * Pre-computed embedding of `query`, supplied by the caller (thin-client
+   * mode). When present, the store skips its own embedder for the query and
+   * runs the vector path with this vector — so a remote store (owned by the
+   * bridge) never needs the embedding model, only the caller does.
+   */
+  vector?: number[];
+}
+
+/** Options for seeding Skill sections (thin-client mode). */
+export interface SeedOptions {
+  /**
+   * Pre-computed embeddings of each `## section` text, in section order.
+   * When present the store skips its own embedder (caller owns the model).
+   */
+  vectors?: number[][];
 }
 
 /** Compact working-set view used to bound worker context (flatness, SC-02x). */
@@ -72,8 +88,14 @@ export interface MemoryStore {
   ): Promise<MemoryRecordResult>;
   /** Compact file/decision/task working set for the worker. */
   context(fileRef?: string): Promise<MemoryContext>;
+  /**
+   * Find the first node of `kind` whose string `prop` equals `value`
+   * (e.g. figmaId on File/Node/Component). Used by the bridge's automatic
+   * graph recorder for idempotent upserts; returns null when absent.
+   */
+  findByProp(kind: MemoryKind, prop: string, value: string): Promise<MemoryHit | null>;
   /** Idempotent: replace all Skill nodes with one per `## section` chunk. */
-  seedSkills(markdown: string): Promise<number>;
+  seedSkills(markdown: string, options?: SeedOptions): Promise<number>;
   /** Release the underlying storage handle. */
   close(): Promise<void>;
 }

@@ -8,11 +8,11 @@
  *   with the message, never failing the tool.
  * - `lastTask`: the most recent Task in memory (from `store.context()`).
  * - `memory`: node counts per schema label plus total. The default
- *   `countNodesByLabel` queries the HelixDB client directly when the store is
- *   a HelixMemoryStore (reaching the private client through a narrowly-scoped
- *   runtime cast — the same shape the committed adapter uses). The
- *   `countNodes` seam keeps the tool decoupled, so a future MemoryStore count
- *   API can replace it without touching the tool surface.
+ *   `countNodesByLabel` prefers the store's own count method when one exists
+ *   (the thin-client HttpMemoryStore asks the bridge — the single HelixDB
+ *   owner); for a local HelixMemoryStore it queries the HelixDB client
+ *   directly (reaching the private client through a narrowly-scoped runtime
+ *   cast). The `countNodes` seam keeps the tool decoupled.
  */
 import { z } from "zod";
 import { g, readBatch, type Client } from "@helix-db/helix-db";
@@ -36,6 +36,11 @@ export type CountNodes = (store: MemoryStore) => Promise<MemoryCounts>;
 
 /** Full per-label counts via the HelixDB client (HelixMemoryStore shape). */
 export async function countNodesByLabel(store: MemoryStore): Promise<MemoryCounts> {
+  // Thin-client store: the bridge (single owner) counts from its own client.
+  const httpCounts = (store as unknown as {
+    countNodesByLabel?: () => Promise<MemoryCounts>;
+  }).countNodesByLabel;
+  if (httpCounts) return httpCounts();
   const client = (store as unknown as { client?: Client }).client;
   if (client) {
     const byLabel: Partial<Record<NodeLabel, number>> = {};

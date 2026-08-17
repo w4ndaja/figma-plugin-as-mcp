@@ -19,7 +19,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { BridgeDispatch } from "./bridge/host.js";
 import { Router } from "./bridge/router.js";
-import { ensureBridge } from "./bridge/supervisor.js";
+import { ensureBridge } from "@figma-free-mcp/contracts";
 import { CommandStack } from "./state/stack.js";
 import { registerTools } from "./tools/index.js";
 

@@ -19,9 +19,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { ensureBridge } from "@figma-free-mcp/contracts";
 import type { Embedder } from "./embed.js";
 import { LocalEmbedder } from "./embed.js";
-import { openHelixMemory, splitSections } from "./helix.js";
+import { harnessBridgeEntry, HttpMemoryStore } from "./http-client.js";
+import { defaultDataDir, openHelixMemory, splitSections } from "./helix.js";
 
 export interface SeedOptions {
   /** Path to the skills markdown file. Defaults to repo-root skills.md. */
@@ -91,12 +93,36 @@ export async function seedSkillsFile(options: SeedOptions = {}): Promise<SeedRes
   }
 }
 
+/**
+ * Seed through the single-owner bridge: the CLI computes per-section vectors
+ * (the client owns the embedder) and forwards markdown + vectors to the
+ * bridge's `/memory/seed` — the same path workers and harness-control use, so
+ * a running bridge is never contended by a second process opening HelixDB.
+ */
+export async function seedSkillsViaBridge(
+  markdown: string,
+  embedder: Embedder = new LocalEmbedder(),
+): Promise<{ count: number; reused: boolean }> {
+  const { baseUrl, reused } = await ensureBridge({
+    bridgeEntry: harnessBridgeEntry(),
+    env: { HARNESS_DATA_DIR: defaultDataDir() },
+  });
+  const store = new HttpMemoryStore(baseUrl, embedder);
+  const vectors = await Promise.all(splitSections(markdown).map((s) => embedder.embed(s.text)));
+  const count = await store.seedSkills(markdown, { vectors });
+  return { count, reused };
+}
+
 async function main(): Promise<void> {
-  const result = await seedSkillsFile();
+  const skillsPath = resolve(defaultSkillsPath());
+  const markdown = readFileSync(skillsPath, "utf8");
+  const sections = splitSections(markdown).map((s) => s.section);
+  const { count, reused } = await seedSkillsViaBridge(markdown);
   console.log(
-    `Seeded ${result.count} Skill section${result.count === 1 ? "" : "s"} from skills.md:`,
+    `Seeded ${count} Skill section${count === 1 ? "" : "s"} from skills.md ` +
+      `(bridge ${reused ? "reused" : "spawned"}):`,
   );
-  for (const section of result.sections) console.log(`  - ${section}`);
+  for (const section of sections) console.log(`  - ${section}`);
 }
 
 // Run only when executed directly (node/tsx), never when imported by tests or

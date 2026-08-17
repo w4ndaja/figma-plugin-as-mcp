@@ -3,9 +3,9 @@
  *
  * The worker sub-agent gets a second, separate MCP server with exactly the
  * three capped memory tools (memory.context / memory.record / memory.recall)
- * — never the bridge tools (FR-620). This entry wires `createMemoryMcpServer`
- * to the same HelixDB disk store the harness-control server uses, so workers
- * and the main session read/write one shared memory graph (.harness/data).
+ * — never the bridge tools (FR-620). The store is a thin HTTP client to the
+ * main bridge, which owns the single HelixDB connection — so a worker process
+ * never opens the DB itself (single-owner memory, same as harness-control).
  *
  * Register alongside `figma-mcp-bridge` in the worker-facing MCP config
  * (project-local `.jcode/mcp.json`), e.g.:
@@ -16,18 +16,25 @@
  *     }
  */
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { ensureBridge } from "@figma-free-mcp/contracts";
 import { LocalEmbedder, TestEmbedder } from "./memory/embed.js";
-import { openHelixMemory } from "./memory/helix.js";
+import { harnessBridgeEntry, HttpMemoryStore } from "./memory/http-client.js";
+import { defaultDataDir } from "./memory/helix.js";
 import { createMemoryMcpServer } from "./memory-mcp.js";
 
 // Same embedder/env contract as the harness-control entry (SC-024).
 const embedder = process.env.HARNESS_EMBEDDER === "test" ? new TestEmbedder() : new LocalEmbedder();
-const store = await openHelixMemory({ embedder });
+const { baseUrl, reused } = await ensureBridge({
+  bridgeEntry: harnessBridgeEntry(),
+  env: { HARNESS_DATA_DIR: defaultDataDir() },
+});
+const store = new HttpMemoryStore(baseUrl, embedder);
 const server = createMemoryMcpServer({ store, embedder });
 
 console.error(
   "figma-memory: worker memory MCP ready (memory.context, memory.record, memory.recall). " +
-    `Memory: HelixDB embedded (${process.env.HARNESS_DATA_DIR ?? "<repo>/.harness/data"}).`,
+    `Bridge: ${baseUrl} (${reused ? "reused" : "spawned"}); ` +
+    `Memory: single-owner HelixDB at ${defaultDataDir()} (owned by the bridge).`,
 );
 
 const transport = new StdioServerTransport();

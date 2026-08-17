@@ -1,19 +1,34 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { DEFAULT_PORT } from "@figma-free-mcp/contracts";
+import {
+  DEFAULT_PORT,
+  publishBridgePid,
+  unpublishBridgePid,
+  BRIDGE_PID_FILE,
+} from "@figma-free-mcp/contracts";
 import { BridgeHost } from "./bridge/host.js";
 import { Router } from "./bridge/router.js";
 import { CommandStack } from "./state/stack.js";
 import { installOfflineGuard } from "./state/log.js";
 import { registerTools } from "./tools/index.js";
-import { publishBridgePid, unpublishBridgePid, BRIDGE_PID_FILE } from "./bridge/supervisor.js";
+import { createMemoryHttp, openMemory } from "./memory-http.js";
+import { GraphRecorder } from "./memory-graph.js";
 
 // FR-502/503: block any non-loopback network egress from the server process.
 installOfflineGuard();
 
 const port = Number(process.env.FREEMCP_PORT ?? DEFAULT_PORT);
 const pidFile = process.env.FIGMA_BRIDGE_PID_FILE ?? BRIDGE_PID_FILE;
-const host = new BridgeHost(port);
+// The bridge OWNS the harness memory store: exactly one process opens the
+// embedded HelixDB (no embedder — thin clients send pre-computed vectors).
+const memory = await openMemory();
+const recorder = process.env.FIGMA_MEMORY_AUTO === "0" ? undefined : new GraphRecorder(memory);
+const host = new BridgeHost(
+  port,
+  undefined,
+  createMemoryHttp(memory),
+  recorder ? (tool, params, data) => recorder.record(tool, params, data) : undefined,
+);
 const router = new Router(host, new CommandStack());
 
 host.onPeerChange = (connected) => {
@@ -33,7 +48,7 @@ console.error(`FreeMCP Figma bridge on http://127.0.0.1:${port}. Open the plugin
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     unpublishBridgePid(process.pid, pidFile);
-    process.exit(0);
+    void memory.close().finally(() => process.exit(0));
   });
 }
 

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@figma-free-mcp/contracts": "*",
+    "@figma-free-mcp/harness": "*",
     "@modelcontextprotocol/sdk": "^1.0.0",
     "zod": "^3.24.1"
   }

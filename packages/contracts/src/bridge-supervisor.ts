@@ -1,11 +1,18 @@
 /**
  * Bridge supervisor — exactly-one main bridge server per user (FR-620 split).
  *
+ * Shared by both sides of the split: the main bridge server
+ * (`packages/server`) publishes its pid here, and every thin client — the
+ * worker-facing MCP server (`dist/worker.js`) and the harness-control MCP
+ * server (`figma-harness`) — runs `ensureBridge()` on startup instead of
+ * opening the bridge's resources (plugin port, HelixDB memory) themselves.
+ *
  * The main bridge server (`dist/index.js`) OWNS the plugin port (default
  * 3700) and is a long-lived local process the Figma desktop plugin connects
- * to. Worker-facing MCP servers (`dist/worker.js`) are thin clients: they do
- * NOT listen on the port, they forward tool calls to the bridge over
- * `POST /dispatch` (see ./host.ts).
+ * to. It also owns the harness memory store (HelixDB, one connection).
+ * Worker/harness-facing MCP servers are thin clients: they do NOT listen on
+ * the port and do NOT open the memory DB; they forward tool calls to the
+ * bridge over HTTP (`POST /dispatch`, `/memory/*` — see ./host.ts).
  *
  * Ownership is tracked by a PID file at `~/.figma-bridge-mcp/pid` (JSON:
  * { pid, port, startedAt }). Any MCP server that starts runs `ensureBridge()`:
@@ -52,6 +59,13 @@ export interface EnsureBridgeOptions {
   port?: number;
   /** How long to wait for the spawned bridge's /health. */
   timeoutMs?: number;
+  /**
+   * Extra environment for the spawned bridge (merged under the inherited
+   * `process.env`). Used to hand the singleton its shared resources — e.g.
+   * `HARNESS_DATA_DIR` so the bridge owns the same HelixDB location the
+   * calling MCP server expects.
+   */
+  env?: Record<string, string | undefined>;
 }
 
 /** Resolve the bridge entry for the current layout (bundled dist vs src). */
@@ -122,7 +136,12 @@ function clearPidFile(pidFile: string, ownedBy: number): void {
   }
 }
 
-function spawnBridge(entry: string, port: number, pidFile: string): { pid: number } {
+function spawnBridge(
+  entry: string,
+  port: number,
+  pidFile: string,
+  env: EnsureBridgeOptions["env"],
+): { pid: number } {
   const isTs = entry.endsWith(".ts");
   const args = isTs
     ? ["--import", "tsx", entry] // src layout (vitest): run TS directly
@@ -134,6 +153,7 @@ function spawnBridge(entry: string, port: number, pidFile: string): { pid: numbe
     windowsHide: true,
     env: {
       ...process.env,
+      ...env,
       FREEMCP_PORT: String(port),
       FIGMA_BRIDGE_PID_FILE: pidFile,
     },
@@ -168,7 +188,7 @@ export async function ensureBridge(options: EnsureBridgeOptions = {}): Promise<E
   }
 
   // No usable bridge: spawn detached and wait for health.
-  const spawned = spawnBridge(entry, port, pidFile);
+  const spawned = spawnBridge(entry, port, pidFile, options.env);
   writePidFile(pidFile, { pid: spawned.pid, port, startedAt: new Date().toISOString() });
 
   const deadline = Date.now() + timeoutMs;

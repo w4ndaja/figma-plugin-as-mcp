@@ -49,6 +49,7 @@ import type {
   MemoryRecordResult,
   MemoryStore,
   RecallOptions,
+  SeedOptions,
 } from "./store.js";
 
 /** Plan Task 5: database name on the HelixDB disk source. */
@@ -210,7 +211,7 @@ export class HelixMemoryStore implements MemoryStore {
     return { id: res.e[0] };
   }
 
-  async seedSkills(markdown: string): Promise<number> {
+  async seedSkills(markdown: string, options: SeedOptions = {}): Promise<number> {
     this.assertOpen();
     const sections = splitSections(markdown);
     // Idempotent: replace the whole Skill population on every call.
@@ -220,8 +221,10 @@ export class HelixMemoryStore implements MemoryStore {
     for (let i = 0; i < sections.length; i++) {
       const s = sections[i];
       const props: Record<string, PropertyValueInput> = { text: s.text, section: s.section };
-      if (this.embedder) {
-        props[vectorPropertyFor("text")] = (await this.embedder.embed(s.text)) as unknown as PropertyValueInput;
+      const supplied = options.vectors?.[i];
+      const vector = supplied ?? (this.embedder ? await this.embedder.embed(s.text) : undefined);
+      if (vector) {
+        props[vectorPropertyFor("text")] = vector as unknown as PropertyValueInput;
       }
       wb = wb.varAs(`skill${i}`, g().addN("Skill", props).id());
       names.push(`skill${i}`);
@@ -239,8 +242,8 @@ export class HelixMemoryStore implements MemoryStore {
     const seen = new Set<string>();
 
     // Vector path: cosine search over each declared vector index.
-    if (this.embedder) {
-      const vec = await this.embedder.embed(query);
+    const vec = options.vector ?? (this.embedder ? await this.embedder.embed(query) : undefined);
+    if (vec) {
       for (const field of VECTOR_FIELDS) {
         let rows: { h: { id: NodeId; distance?: number }[] };
         try {
@@ -336,6 +339,18 @@ export class HelixMemoryStore implements MemoryStore {
       decisions,
       tasks,
     };
+  }
+
+  async findByProp(kind: MemoryKind, prop: string, value: string): Promise<MemoryHit | null> {
+    this.assertOpen();
+    const rows = await this.client.query<{ n: RowMap[] }>(
+      readBatch()
+        .varAs("n", g().nWithLabel(kind).where(Predicate.eq(prop, value)).valueMap())
+        .returning(["n"])
+        .toQueryRequest(),
+    ).send();
+    const row = rows.n[0] as RowMap | undefined;
+    return row ? toHit(row) : null;
   }
 
   // ---- internals ----------------------------------------------------------

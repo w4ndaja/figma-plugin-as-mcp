@@ -20,6 +20,19 @@ export type BridgeDispatch = {
   dispatch(requestId: string, tool: string, params: unknown, confirm: boolean): Promise<unknown>;
 };
 
+/**
+ * Optional extra surface mounted on the bridge's loopback HTTP server — e.g.
+ * the single-owner harness memory store (`/memory/*`, see memory-http.ts).
+ * Returning null means "not mine": the host answers 404 as before.
+ */
+export interface MemoryHttpService {
+  handle(
+    method: string,
+    path: string,
+    body: string,
+  ): Promise<{ status: number; body: unknown } | null>;
+}
+
 type Pending = {
   resolve: (data: unknown) => void;
   reject: (err: Error) => void;
@@ -39,6 +52,8 @@ export class BridgeHost {
   constructor(
     private port: number,
     private timeoutMs = 15_000,
+    private readonly memory?: MemoryHttpService,
+    private readonly afterResult?: (tool: string, params: Record<string, unknown>, data: unknown) => void | Promise<void>,
   ) {}
 
   start(): Promise<void> {
@@ -99,11 +114,22 @@ export class BridgeHost {
         command: { tool, params },
         confirm,
       };
+      const finish = (data: unknown) => {
+        resolve(data);
+        if (this.afterResult) {
+          // Fire-and-forget: the automatic graph recorder (HelixDB ingest)
+          // must never delay or fail the tool result being delivered. Both
+          // the stdio Router and the HTTP /dispatch thin-client path go
+          // through this seam, so every figma tool call records once.
+          const p = params as Record<string, unknown>;
+          void Promise.resolve(this.afterResult(tool, p, data ?? {})).catch(() => {});
+        }
+      };
       const timer = setTimeout(() => {
         this.pending.delete(requestId);
         reject(new Error(`Bridge request timed out after ${this.timeoutMs}ms`));
       }, this.timeoutMs);
-      this.pending.set(requestId, { resolve, reject, timer });
+      this.pending.set(requestId, { resolve: finish, reject, timer });
       this.queue.push(msg);
       this.flush();
     });
@@ -152,6 +178,13 @@ export class BridgeHost {
         connected: this.connected,
       });
       return;
+    }
+    if (this.memory) {
+      const handled = await this.memory.handle(req.method ?? "GET", path, body);
+      if (handled) {
+        this.replyJson(res, handled.status, handled.body);
+        return;
+      }
     }
     this.reply(res, 404, "{}");
   }

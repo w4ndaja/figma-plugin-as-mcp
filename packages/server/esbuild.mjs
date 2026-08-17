@@ -14,5 +14,17 @@ await build({
   format: "esm",
   outdir: resolve(root, "dist"),
   banner: { js: "#!/usr/bin/env node" },
-  external: ["@modelcontextprotocol/sdk", "zod"],
+  // Native/GPU-heavy deps must resolve from node_modules at runtime, not be
+  // inlined into the bundle: HelixDB embedded (prebuilt uniffi binding) and
+  // the HF transformers stack (onnxruntime native) — the latter is only ever
+  // pulled by harness embedder code the bridge does not execute, but keeping
+  // it external avoids bundling its platform-specific .node files either way.
+  external: [
+    "@modelcontextprotocol/sdk",
+    "zod",
+    "@helix-db/helix-db",
+    "@helix-db/helix-db-embedded",
+    "@huggingface/transformers",
+    "onnxruntime-node",
+  ],
 });
