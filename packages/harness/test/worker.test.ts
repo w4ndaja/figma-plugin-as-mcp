@@ -33,25 +33,7 @@ import {
   extractNodeHandles,
   utf8Bytes,
 } from "../src/worker/summarize.js";
-
-/**
- * Deterministic LlmCpu fake: records prompts, returns canned results in order
- * (last result repeats for excess calls).
- */
-export class FakeLlmCpu implements LlmCpu {
-  readonly prompts: string[] = [];
-  private readonly results: LlmResult[];
-
-  constructor(results: LlmResult[] = [{ text: "ok" }]) {
-    this.results = results;
-  }
-
-  async run(prompt: string): Promise<LlmResult> {
-    this.prompts.push(prompt);
-    const i = Math.min(this.prompts.length - 1, this.results.length - 1);
-    return this.results[i];
-  }
-}
+import { FakeLlmCpu } from "./helpers.js";
 
 describe("LlmCpu seam", () => {
   it("FakeLlmCpu records prompts and returns canned results", async () => {
@@ -132,8 +114,19 @@ describe("JcodeLlmCpu (scripted child)", () => {
   });
 
   it("defaults argv to the pinned headless mechanism", () => {
-    // research.md R4: `jcode run --json <message>` (impl A).
-    expect(JcodeLlmCpu.defaultArgs()).toEqual(["jcode", "run", "--json", "--quiet"]);
+    // research.md R4: `jcode run --json --quiet` (impl A). Explicit overrides
+    // so the assertion never depends on a machine-local .harness/llm.json.
+    expect(JcodeLlmCpu.defaultArgs({})).toEqual(["jcode", "run", "--json", "--quiet"]);
+    expect(JcodeLlmCpu.defaultArgs({ bin: "custom", provider: "p", model: "m" })).toEqual([
+      "custom",
+      "run",
+      "--json",
+      "--quiet",
+      "-p",
+      "p",
+      "-m",
+      "m",
+    ]);
   });
 
   it("returns usage as undefined when the child reports none", async () => {

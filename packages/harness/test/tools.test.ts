@@ -24,7 +24,7 @@ import {
   type Bridge,
   type ToolResult,
 } from "../src/tools/helpers.js";
-import { FakeLlmCpu } from "./worker.test.js";
+import { FakeLlmCpu } from "./helpers.js";
 
 // Probe the embedded binding once (same gate as memory.test.ts).
 const helixOk = await (async (): Promise<boolean> => {
