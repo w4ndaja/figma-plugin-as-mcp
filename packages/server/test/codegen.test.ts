@@ -3,7 +3,12 @@ import { designToEl, layoutToCss, mapVariables } from "../src/codegen/mappers";
 import { toReactRoot } from "../src/codegen/react";
 import { toVueSfc } from "../src/codegen/vue";
 import { toHtmlPage } from "../src/codegen/html";
+import { contextFor } from "../src/tools/codegen";
+import type { Router } from "../src/bridge/router";
 import type { DesignContext, VariableMapping } from "@figma-free-mcp/contracts";
+
+const routerStub = (data: unknown) =>
+  ({ call: async () => ({ ok: true, data }) }) as unknown as Router;
 
 const ctx: DesignContext = {
   id: "1:1",
@@ -82,5 +87,36 @@ describe("codegen mappers (US4)", () => {
     expect(page).toContain("<!doctype html>");
     expect(page).toContain("display: flex");
     expect(page).toContain("Hello");
+  });
+
+  // Live-E2E findings (Task 15): sparse DesignContext nodes from the real plugin.
+  it("tolerates undefined fills on a node", () => {
+    const sparse = { ...ctx, fills: undefined } as unknown as DesignContext;
+    const el = designToEl(sparse);
+    expect(el.tag).toBe("div");
+    expect(el.style["background"]).toBeUndefined();
+  });
+
+  it("tolerates undefined children on a leaf node", () => {
+    const sparse = { ...ctx, children: undefined } as unknown as DesignContext;
+    const el = designToEl(sparse);
+    expect(el.children).toEqual([]);
+  });
+
+  it("tolerates undefined variable bindings at the root (mapVariables)", () => {
+    const { cssVars, varRefs } = mapVariables(undefined, []);
+    expect(cssVars).toBe(":root {\n\n}");
+    expect(varRefs).toEqual({});
+  });
+
+  it("unwraps { nodes: [...] } from get_design_context before mapping", async () => {
+    const res = await contextFor(routerStub({ nodes: [ctx] }), "1:1");
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.ctx.name).toBe("Card");
+  });
+
+  it("fails cleanly when get_design_context returns no node", async () => {
+    const res = await contextFor(routerStub({ nodes: [] }), "1:1");
+    expect(res.ok).toBe(false);
   });
 });

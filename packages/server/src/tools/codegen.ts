@@ -16,10 +16,21 @@ type CtxResult =
   | { ok: true; ctx: DesignContext }
   | { ok: false; error: { code: string; message: string; suggestion?: string } };
 
-async function contextFor(router: Router, nodeId: string): Promise<CtxResult> {
+// Exported for regression tests (Task 15 live E2E: { nodes: [...] } unwrap).
+export async function contextFor(router: Router, nodeId: string): Promise<CtxResult> {
   const r = await router.call("get_design_context", { nodeId }, false, false);
   if (!r.ok) return r;
-  return { ok: true, ctx: r.data as DesignContext };
+  // Live-E2E finding (Task 15): the bridge returns { nodes: [DesignContext] } (normalizeNode
+  // wrapper), so unwrap the node before feeding the mappers.
+  const data = r.data as { nodes?: DesignContext[] };
+  const node = data?.nodes?.[0];
+  if (!node) {
+    return {
+      ok: false,
+      error: { code: "EMPTY_CONTEXT", message: `get_design_context returned no node for ${nodeId}` },
+    };
+  }
+  return { ok: true, ctx: node };
 }
 
 async function variablesFor(router: Router): Promise<VariableMapping[]> {

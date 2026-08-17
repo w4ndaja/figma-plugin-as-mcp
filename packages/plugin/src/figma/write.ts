@@ -150,8 +150,17 @@ export async function executeWrite(
       frame.y = params.y as number;
       frame.resize(params.width as number, params.height as number);
       if (params.layout) applyLayout(frame, params.layout as AutoLayout);
-      if (params.primaryAxisSizing) (frame as any).primaryAxisSizing = params.primaryAxisSizing;
-      if (params.counterAxisSizing) (frame as any).counterAxisSizing = params.counterAxisSizing;
+      // Live-E2E finding (Task 15): assigning primaryAxisSizing /
+      // counterAxisSizing throws "object is not extensible" on some Figma
+      // desktop builds even when layoutMode is set. Guard the writes so a
+      // sizing quirk never fails the whole op; the frame still renders with
+      // layout-derived sizing.
+      try {
+        if (params.primaryAxisSizing) (frame as any).primaryAxisSizing = params.primaryAxisSizing;
+        if (params.counterAxisSizing) (frame as any).counterAxisSizing = params.counterAxisSizing;
+      } catch (err) {
+        console.warn(`[write] sizing skipped for frame ${frame.id}: ${(err as Error).message}`);
+      }
       applyStroke(frame, params);
       attach(frame, params.parent as string | undefined);
       return { createdIds: [frame.id] };
