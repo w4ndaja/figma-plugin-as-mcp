@@ -20,21 +20,27 @@ over MCP stdio (fresh process each call):
 - Earlier live-plugin runs are recorded in `e2e-live.out.log` (create_frame,
   apply_fill + read-back, to_react round-tripped on a real file).
 
-Not yet validated (blocked):
+Remaining blocker (only A):
 
 - **A — live canvas session**: requires the Figma desktop app + this repo's
   plugin connected; not available in the audit session. Run §4 below when the
-  plugin is open.
-- **B — worker LLM path**: `jcode run --json -p openai-compatible` fails
-  immediately with provider `400` — `Invalid 'tools[30].function.name'` (tool
-  name must match `^[a-zA-Z0-9_-]+$`; the worker-facing MCP tools are
-  dot-named, e.g. `figma.task`, `memory.context`). `figma.task` cannot spawn a
-  worker until this is resolved (rename worker-facing tools via the spec
-  workflow, or sanitize names at the provider/jcode layer).
+  plugin is open. That is the only open item in Task 15.
 
-Until B is resolved, `figma.task` returns an MCP request timeout (the worker
-process errors on the provider call). Track both blockers in
-[`tasks.md`](./tasks.md) T015.
+**Blocker B (worker LLM path) — RESOLVED 2026-08-17**: `figma.task` now spawns
+the real worker end-to-end. With the pinned `.harness/llm.json`
+(`openai-compatible` / `opencode-free`) a run returned
+`{ ok:true, summary:"worker path OK", nodeHandles:[], cost:0.0266,
+contextBytes:3146, attempts:1 }` in ~13s; a fresh process afterwards reported
+`lastTask {id:2000}`, memory `{ Task:1, Decision:1, Skill:8 }`, and
+`figma.recall("worker path verification")` returned the Decision hit with
+provenance `taskId:2000` (SC-023/SC-025 cross-process persistence live).
+Root cause of the earlier provider-400 (`Invalid 'tools[30].function.name'`):
+the dot-named worker-facing MCP tools (`figma.task`, `memory.context/record/
+recall`) were in the worker's shared MCP set. `figma-memory` was removed from
+`.jcode/mcp.json` in `11ac580`; the working set is inlined into the worker
+prompt host-side by `worker/run.ts`, and `run.ts` persists Task/Decision nodes
+itself (FR-605 intent intact). `figma-memory` remains built + tested for the
+future daemon (impl B).
 
 This quickstart walks a full manual pass: install, seed skills, open the
 Figma plugin, run 5 real tasks through the harness, recall a decision from a

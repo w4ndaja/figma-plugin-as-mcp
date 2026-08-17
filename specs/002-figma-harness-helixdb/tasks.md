@@ -115,8 +115,10 @@ Windows, jcode spawn + local embedder) BEFORE building the package.
 - [X] T014 Toolchain & routing detach (FR-620): `figma-mcp-bridge` removed
   from main-session routing, `figma-harness` added; AGENTS.md + `docs/TOOLCHAIN.md`
   + tool-routing skill updated; `docs/HARNESS.md` + `quickstart.md` created;
-  figma-memory configured worker-only. **Evidence**: `4f757e8`, `ee47d0e`,
-  `6f0c03e`, `11ac580`; `.jcode/mcp.json` final state.
+  `figma-memory` built as a worker-side server only (never the main session;
+  removed from the shared worker MCP set in `11ac580` — see T015 Blocker B).
+  **Evidence**: `4f757e8`, `ee47d0e`, `6f0c03e`, `11ac580`; `.jcode/mcp.json`
+  final state.
 - [ ] T015 Real-Figma manual E2E (SC-023/025): run the 5 quickstart tasks
   against a live file, recall a decision from a fresh session, flatness
   spot-check. **IN PROGRESS — blocked**. Evidence so far:
@@ -131,15 +133,28 @@ Windows, jcode spawn + local embedder) BEFORE building the package.
   - **Blocker A (live canvas)**: needs Figma desktop + plugin connected —
     not available in this audit session; NO_PLUGIN path not yet exercised
     end-to-end (SC-025 resume also untested).
-  - **Blocker B (worker LLM path)**: `jcode run --json -p openai-compatible
-    -m opencode-free` fails immediately with provider `400` —
-    `Invalid 'tools[30].function.name': string does not match pattern
-    '^[a-zA-Z0-9_-]+$'`. The harness's own worker-facing MCP tools are
-    dot-named (`figma.task/recall/status`, `memory.context/record/recall`),
-    which strict OpenAI-compatible providers reject. `figma.task` therefore
-    cannot reach the worker until either the worker-facing tool names are
-    made name-regex-safe (spec change — route via /speckit-clarify +
-    /speckit-specify) or the provider/jcode mapping sanitizes names.
+  - **Blocker B (worker LLM path) — RESOLVED 2026-08-17**: the provider-400
+    (`Invalid 'tools[30].function.name'`) no longer occurs. Root cause was the
+    dot-named worker-facing MCP tools (`figma.task`, `memory.context/record/
+    recall`) in the worker's shared MCP set; `figma-memory` was removed from
+    the worker's `.jcode/mcp.json` in `11ac580` (the working set is assembled
+    host-side and inlined into the prompt by `worker/run.ts`, so the worker
+    does not need `memory.context`, and `run.ts` persists Task/Decision nodes
+    itself — FR-605 intent intact). `figma-memory` remains built and tested
+    for the future daemon impl B.
+    **Live evidence (this session, real harness-control over MCP stdio)**:
+    - `jcode run --json --quiet -p openai-compatible -m opencode-free` from the
+      repo root returns a result (no 400) with the bridge in the shared set.
+    - `figma.task("Reply with exactly: worker path OK")` → `{ ok:true,
+      summary:"worker path OK", nodeHandles:[], cost:0.026624,
+      contextBytes:3146, attempts:1 }` in ~13s — real worker spawn through the
+      pinned `.harness/llm.json` (openai-compatible/opencode-free) end-to-end.
+    - Fresh process afterwards: `figma.status` → `lastTask {id:2000}`, memory
+      `{ Task:1, Decision:1, Skill:8 }`; `figma.recall("worker path
+      verification")` → the Decision hit with provenance `taskId:2000`
+      (SC-023/SC-025 cross-process persistence verified live).
+    Only Blocker A remains; the quickstart §4/§5 real-Figma pass is the
+    remaining gate.
 
 ---
 

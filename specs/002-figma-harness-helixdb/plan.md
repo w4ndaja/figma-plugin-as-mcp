@@ -258,6 +258,16 @@ modify root `package.json` workspaces, root `vitest.config.ts` include.
   `memory.recall(question)`.
 - [ ] Tests: caps enforced, round-trip via MemoryStore.
 
+> **Impl deviation (2026-08-17, T015 Blocker B)**: the pinned jcode worker
+> spawn does NOT load `figma-memory` into its shared MCP set — the dot-named
+> tools (`memory.context/record/recall`, `figma.task/recall/status`) are
+> rejected by strict OpenAI-compatible providers (`^[a-zA-Z0-9_-]+$`). The
+> working set is assembled host-side and inlined into the worker prompt by
+> `worker/run.ts`, and Task/Decision persistence is done by `run.ts` too, so
+> the current impl A worker never needs the memory MCP. The server remains
+> built + unit-tested (T012) and is available to the future daemon (impl B),
+> where provider tool-name policy is under our control.
+
 ### Task 13: Flatness E2E gate
 
 **Files**: Create `test/flatness.test.ts`.
