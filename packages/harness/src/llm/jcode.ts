@@ -19,6 +19,7 @@
  * (no real CLI, no provider); the default is the pinned invocation above.
  */
 import { spawn } from "node:child_process";
+import { loadHarnessOverrides, type HarnessOverrides } from "../config.js";
 import type { LlmCpu, LlmResult } from "./types.js";
 
 export interface JcodeLlmCpuOptions {
@@ -59,9 +60,19 @@ export class JcodeLlmCpu implements LlmCpu {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  /** The pinned headless spawn invocation (research.md R4). */
-  static defaultArgs(): string[] {
-    return ["jcode", "run", "--json", "--quiet"];
+  /** The pinned headless spawn invocation (research.md R4).
+   *
+   *  Overrides come from <cwd>/.harness/llm.json first (the MCP host may not
+   *  propagate connect env), then process env. HARNESS_LLM_BIN (or the file's
+   *  `bin`) pins the jcode executable by absolute path so the harness does
+   *  not depend on the jcode dir being on PATH. Tests pass explicit overrides
+   *  (or `{}`) so the result never depends on a machine-local config file.
+   */
+  static defaultArgs(overrides: HarnessOverrides = loadHarnessOverrides()): string[] {
+    const args = [overrides.bin || "jcode", "run", "--json", "--quiet"];
+    if (overrides.provider) args.push("-p", overrides.provider);
+    if (overrides.model) args.push("-m", overrides.model);
+    return args;
   }
 
   run(prompt: string): Promise<LlmResult> {
@@ -117,11 +128,25 @@ export class JcodeLlmCpu implements LlmCpu {
 }
 
 /**
- * Extract the result from `jcode run --json` stdout. Real CLI output may
- * contain status lines around the JSON (--quiet minimizes them), so the first
- * line that parses as an object with a `text` field wins.
+ * Extract the result from `jcode run --json` stdout. The JSON result may be a
+ * single compact line OR pretty-printed across many lines (observed on
+ * Windows), so we first try extracting the object span between the first `{`
+ * and the last `}` and parsing it; only if that fails do we fall back to
+ * scanning line-by-line for a parseable object with a `text` field.
  */
 export function parseJcodeRunJson(stdout: string): LlmResult {
+  const first = stdout.indexOf("{");
+  const last = stdout.lastIndexOf("}");
+  if (first !== -1 && last > first) {
+    try {
+      const parsed = JSON.parse(stdout.slice(first, last + 1)) as JcodeRunJson;
+      if (typeof parsed.text === "string") {
+        return toLlmResult(parsed);
+      }
+    } catch {
+      // fall through to the line-by-line scan
+    }
+  }
   for (const line of stdout.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed) continue;
@@ -132,21 +157,25 @@ export function parseJcodeRunJson(stdout: string): LlmResult {
       continue; // not the JSON result line
     }
     if (typeof parsed.text !== "string") continue;
-    const usage = parsed.usage;
-    return {
-      text: parsed.text,
-      usage:
-        usage && (usage.input_tokens !== undefined || usage.output_tokens !== undefined)
-          ? {
-              promptTokens: usage.input_tokens,
-              completionTokens: usage.output_tokens,
-            }
-          : undefined,
-    };
+    return toLlmResult(parsed);
   }
   throw new Error(
-    `jcode run returned non-JSON output (no {text} line found): ${stdout
+    `jcode run returned non-JSON output (no {text} object found): ${stdout
       .trim()
       .slice(0, 300)}`,
   );
+}
+
+function toLlmResult(parsed: JcodeRunJson): LlmResult {
+  const usage = parsed.usage;
+  return {
+    text: parsed.text as string,
+    usage:
+      usage && (usage.input_tokens !== undefined || usage.output_tokens !== undefined)
+        ? {
+            promptTokens: usage.input_tokens,
+            completionTokens: usage.output_tokens,
+          }
+        : undefined,
+  };
 }

@@ -13,12 +13,15 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { JcodeLlmCpu } from "./llm/jcode.js";
 import { LocalEmbedder, TestEmbedder } from "./memory/embed.js";
+import { loadHarnessOverrides } from "./config.js";
 import { openHelixMemory } from "./memory/helix.js";
 import { registerTools, UnreachableBridge, type HarnessDeps } from "./tools/helpers.js";
 
 // SC-024: local offline embeddings (model served from the HF cache after first
-// load). HARNESS_EMBEDDER=test forces the deterministic TestEmbedder.
-const embedder = process.env.HARNESS_EMBEDDER === "test" ? new TestEmbedder() : new LocalEmbedder();
+// load). `embedder: "test"` (config file) or HARNESS_EMBEDDER=test (env)
+// forces the deterministic TestEmbedder.
+const embedder =
+  loadHarnessOverrides().embedder === "test" ? new TestEmbedder() : new LocalEmbedder();
 const store = await openHelixMemory({ embedder });
 
 const deps: HarnessDeps = {
@@ -26,8 +29,10 @@ const deps: HarnessDeps = {
   // FR-620: the real bridge is worker-process-only; harness-control only pings.
   bridge: new UnreachableBridge(),
   // Impl A (jcode sub-agent); the daemon (impl B) replaces this later via the
-  // LlmCpu seam (FR-603).
-  llm: new JcodeLlmCpu(),
+  // LlmCpu seam (FR-603). HARNESS_WORKER_CWD pins the worker's working
+  // directory so it loads the repo's MCP servers (e.g. figma-mcp-bridge)
+  // regardless of where harness-control itself was spawned.
+  llm: new JcodeLlmCpu({ cwd: process.env.HARNESS_WORKER_CWD || undefined }),
 };
 
 const server = new McpServer({ name: "figma-harness", version: "0.1.0" });
