@@ -126,4 +126,14 @@ build* are version/API specifics to confirm when implementation starts.
      `run.ts` would store Task/Decision vectors in a different space than
      recall queries - fix the default or pass the embedder through before
      un-pinning.
-- **Action**: pin stays; revisit when a semantic-quality pass is scoped.
+- **Action (2026-08-17)**: user chose `LocalEmbedder`. `worker/run.ts` default
+  aligned to LocalEmbedder (was TestEmbedder), `.harness/llm.json` pin flipped
+  to `"embedder": "local"`, mixed-space E2E memory wiped and skills re-seeded
+  (8 Skill sections, LocalEmbedder space). Live `figma.recall` smoke
+  (`packages/harness/recall-smoke.mts`) over the re-seeded store: 8 Skills
+  visible; merged vector+full-text recall puts the correct section top-1 for
+  2 of 3 probes ("apply design tokens to a button component" →
+  `2. Foundations: tokens & theming`; "create a top bar with a primary button"
+  → `2. Foundations`; "which colors and radii come from the token library" →
+  `3. Components` full-text first, correct `2. Foundations` at rank 3, 0.693).
+  Worker tests pass TestEmbedder explicitly to stay hermetic (no model load).

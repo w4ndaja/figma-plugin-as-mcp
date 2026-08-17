@@ -347,6 +347,7 @@ describe.skipIf(!helixOk)("worker orchestration (Task 10)", () => {
         llm,
         brief: "Apply tokens to the hero card",
         fileRef: "file:landing",
+        embedder: new TestEmbedder(),
       });
 
       if (!result.summary.ok) throw new Error("expected success summary");
@@ -379,7 +380,7 @@ describe.skipIf(!helixOk)("worker orchestration (Task 10)", () => {
     const store = await openWorkerMem();
     try {
       const llm = new FlakyLlmCpu();
-      const result = await runWorker({ store, llm, brief: "do the thing" });
+      const result = await runWorker({ store, llm, brief: "do the thing", embedder: new TestEmbedder() });
 
       if (!result.summary.ok) throw new Error("expected success summary");
       expect(llm.calls).toBe(2);
@@ -395,7 +396,7 @@ describe.skipIf(!helixOk)("worker orchestration (Task 10)", () => {
     const store = await openWorkerMem();
     try {
       const llm = new FakeLlmCpu([{ text: "" }]); // empty final message repeats
-      const result = await runWorker({ store, llm, brief: "make it" });
+      const result = await runWorker({ store, llm, brief: "make it", embedder: new TestEmbedder() });
 
       if (result.summary.ok) throw new Error("expected failure summary");
       expect(llm.prompts).toHaveLength(3); // 1 attempt + 2 retries (gates cap)

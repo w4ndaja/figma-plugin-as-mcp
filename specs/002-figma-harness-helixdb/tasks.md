@@ -218,14 +218,10 @@ Windows, jcode spawn + local embedder) BEFORE building the package.
   1. ~~`src/tools/active.ts` NOT wired~~ RESOLVED in `9bb954a`: `task.ts`
      `wait:false` runs the worker detached and records start/finish/fail via
      `active.ts`; the main session polls `figma.status` for the `active` run.
-  2. Embedder pin: `<repo>/.harness/llm.json` still says `"embedder": "test"`
-     (file is gitignored — local config only). `packages/harness/
-     verify-embedder.mts` comparison (2026-08-17) showed LocalEmbedder ranking
-     is not clearly better than TestEmbedder on 5 seeded-skill queries — see
-     research.md R6. Keep the pin until a semantic-quality pass. Note:
-     `worker/run.ts` always defaults to `TestEmbedder` for Task/Decision
-     persistence while `index.ts`/`memory-entry.ts`/`seed.ts` default to
-     `LocalEmbedder`, so removing the pin without aligning that default mixes
-     vector spaces.
+  2. Embedder: `"embedder": "local"` (2026-08-17, user decision). `run.ts`
+     default aligned to LocalEmbedder (was TestEmbedder), `.harness/llm.json`
+     flipped, mixed-space memory wiped + skills re-seeded, live recall smoke
+     green — see research.md R6. `worker/run.ts` persistence now matches
+     harness-control/seed vector space.
   3. ~~Task 15 blockers A/B~~ RESOLVED — T015 COMPLETE (see ledger entry).
 - Commit after each task or logical group (repo convention).

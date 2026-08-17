@@ -23,7 +23,7 @@
  * impl owns bridge access (FR-602/603), so swaps (jcode sub-agent today,
  * direct daemon later) never touch orchestration.
  */
-import { TestEmbedder, type Embedder } from "../memory/embed.js";
+import { LocalEmbedder, type Embedder } from "../memory/embed.js";
 import type { MemoryStore } from "../memory/store.js";
 import { auditFirstRule } from "../gates/audit.js";
 import { batchRule } from "../gates/batch.js";
@@ -58,7 +58,9 @@ export interface WorkerRunOptions {
   commandTail?: string[];
   /** One-line node handles the worker may reference. */
   nodeHandles?: string[];
-  /** Embedder for persisting Task/Decision vectors. Defaults to TestEmbedder. */
+  /** Embedder for persisting Task/Decision vectors. Defaults to LocalEmbedder
+   * (SC-024), matching harness-control/seed so every writer stays in the same
+   * vector space. Pass TestEmbedder explicitly for hermetic tests. */
   embedder?: Embedder;
 }
 
@@ -114,7 +116,7 @@ type Attempt = AttemptOk | AttemptFail;
 /** Run the worker orchestration and return the validated summary. */
 export async function runWorker(options: WorkerRunOptions): Promise<WorkerRunResult> {
   const { store, llm, brief } = options;
-  const embedder = options.embedder ?? new TestEmbedder();
+  const embedder = options.embedder ?? new LocalEmbedder();
 
   const ws = await assembleWorkingSet({
     store,
