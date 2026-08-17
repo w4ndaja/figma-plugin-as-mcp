@@ -136,11 +136,71 @@ export class BridgeHost {
       this.onRegister(body, res);
       return;
     }
+    if (req.method === "POST" && path === "/dispatch") {
+      this.onDispatch(body, res);
+      return;
+    }
     if (req.method === "POST" && path === "/result") {
       this.onResult(body, res);
       return;
     }
+    if (req.method === "GET" && path === "/health") {
+      this.replyJson(res, 200, {
+        ok: true,
+        pid: process.pid,
+        port: this.boundPort,
+        connected: this.connected,
+      });
+      return;
+    }
     this.reply(res, 404, "{}");
+  }
+
+  /**
+   * POST /dispatch — remote dispatcher surface (worker-side MCP client, see
+   * ./supervisor.ts). Body: { tool, params, confirm }. Waits for the plugin
+   * result and replies with a uniform envelope so HTTP status stays 200 for
+   * both tool outcomes and plugin errors:
+   *
+   *     { ok: true, data } | { ok: false, error: { code, message, suggestion } }
+   */
+  private async onDispatch(raw: string, res: ServerResponse) {
+    let parsed: { tool?: unknown; params?: unknown; confirm?: unknown };
+    try {
+      parsed = JSON.parse(raw) as typeof parsed;
+    } catch {
+      this.replyJson(res, 400, {
+        ok: false,
+        error: {
+          code: "BAD_REQUEST",
+          message: "dispatch body must be JSON: { tool, params, confirm }",
+        },
+      });
+      return;
+    }
+    const tool = typeof parsed.tool === "string" ? parsed.tool : "";
+    if (!tool) {
+      this.replyJson(res, 400, {
+        ok: false,
+        error: { code: "BAD_REQUEST", message: "dispatch requires a tool name" },
+      });
+      return;
+    }
+    const params =
+      parsed.params && typeof parsed.params === "object" && !Array.isArray(parsed.params)
+        ? (parsed.params as Record<string, unknown>)
+        : {};
+    const confirm = parsed.confirm === true;
+    try {
+      const data = await this.dispatch(randomUUID(), tool, params, confirm);
+      this.replyJson(res, 200, { ok: true, data });
+    } catch (err) {
+      const e = err as Error & { code?: string; suggestion?: string };
+      this.replyJson(res, 200, {
+        ok: false,
+        error: { code: e.code ?? "BRIDGE_ERROR", message: e.message, suggestion: e.suggestion },
+      });
+    }
   }
 
   private onRegister(raw: string, res: ServerResponse) {
@@ -238,6 +298,12 @@ export class BridgeHost {
     if (res.writableEnded) return; // stale waiter already answered by its timeout
     res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
     res.end(body);
+  }
+
+  private replyJson(res: ServerResponse, status: number, body: unknown) {
+    if (res.writableEnded) return;
+    res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify(body));
   }
 
   private rejectAll(err: Error) {

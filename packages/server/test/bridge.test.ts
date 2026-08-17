@@ -93,4 +93,75 @@ describe("BridgeHost http long-poll bridge (T019)", () => {
     await assertion;
     host.stop();
   });
+
+  describe("POST /dispatch (worker thin-client surface, FR-620)", () => {
+    it("round-trips a tool call with a registered plugin and returns the envelope", async () => {
+      const host = new BridgeHost(0);
+      await host.start();
+      await register(host, "p");
+
+      const dispatchPromise = fetch(`${baseUrl(host)}/dispatch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tool: "get_selection", params: { maxDepth: 1 }, confirm: false }),
+      });
+
+      const request = await next(host);
+      expect(request).toMatchObject({ type: "request", command: { tool: "get_selection" } });
+
+      await postResult(host, {
+        version: PROTOCOL_VERSION,
+        type: "result",
+        id: "r-3",
+        requestId: request!.requestId,
+        ok: true,
+        data: { nodes: [{ id: "1:2" }] },
+      });
+
+      const res = await dispatchPromise;
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true, data: { nodes: [{ id: "1:2" }] } });
+      host.stop();
+    });
+
+    it("returns ok:false envelope when no plugin is connected (http 200, not 500)", async () => {
+      const host = new BridgeHost(0);
+      await host.start();
+
+      const res = await fetch(`${baseUrl(host)}/dispatch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tool: "get_selection", params: {} }),
+      });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.ok).toBe(false);
+      expect(body.error.code).toBe("NO_PLUGIN");
+      host.stop();
+    });
+
+    it("rejects a dispatch without a tool name", async () => {
+      const host = new BridgeHost(0);
+      await host.start();
+      const res = await fetch(`${baseUrl(host)}/dispatch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ params: {} }),
+      });
+      expect(res.status).toBe(400);
+      host.stop();
+    });
+
+    it("answers GET /health with pid, port, and connection state", async () => {
+      const host = new BridgeHost(0);
+      await host.start();
+      const res = await fetch(`${baseUrl(host)}/health`);
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.ok).toBe(true);
+      expect(body.pid).toBe(process.pid);
+      expect(body.connected).toBe(false);
+      host.stop();
+    });
+  });
 });

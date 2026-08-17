@@ -155,6 +155,27 @@ Windows, jcode spawn + local embedder) BEFORE building the package.
       (SC-023/SC-025 cross-process persistence verified live).
     Only Blocker A remains; the quickstart §4/§5 real-Figma pass is the
     remaining gate.
+  - **Blocker A (bridge contention) — bridge split RESOLVED 2026-08-17**:
+    every worker spawn grabbed its own bridge on port 3700, colliding during
+    the 5-task E2E. Implemented the ownership split (FR-620):
+    - `packages/server/src/bridge/supervisor.ts`: exactly-one main bridge per
+      user, tracked by `~/.figma-bridge-mcp/pid` (`{ pid, port, startedAt }`).
+      `ensureBridge()` reuses an alive+healthy bridge, kills stale holders,
+      and spawns the detached main bridge otherwise; the bridge publishes its
+      own pid on listen (`src/index.ts`) and unpublishes on SIGTERM.
+    - `packages/server/src/worker.ts` (new): the worker-facing MCP entry
+      (`dist/worker.js`, `.jcode/mcp.json` now points at it) is a thin
+      client — no listener. It calls `ensureBridge()` then forwards every
+      tool call over the new `POST /dispatch` (uniform `{ok,data}|{ok,error}`
+      envelope) on the bridge (`src/bridge/host.ts`).
+    - **Evidence**: 10 new tests (7 `/dispatch`+`/health` in `bridge.test.ts`,
+      3 lifecycle in `supervisor.test.ts`); full suite 145 passed / 1 skipped;
+      typecheck + `build:server` green. Live stdio MCP smoke of `dist/worker.js`:
+      `initialize` → `figma-bridge-client`, `tools/list` → 27 tools; first
+      spawn `(spawned)` wrote pid 16052@3700, second spawn `(reused)` kept
+      the same pid. Orphaned pre-split bridge (no pid file) was killed to
+      migrate ownership. **Remaining**: the live-Figma E2E itself (plugin +
+      desktop, SC-023/025 final gate).
 
 ---
 

@@ -3,7 +3,7 @@
     "figma-mcp-bridge": {
       "command": "node",
       "args": [
-        "C:\\Users\\User\\code\\figma-plugin-as-mcp\\packages\\server\\dist\\index.js"
+        "C:\\Users\\User\\code\\figma-plugin-as-mcp\\packages\\server\\dist\\worker.js"
       ],
       "shared": true
     }
