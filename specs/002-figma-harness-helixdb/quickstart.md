@@ -1,30 +1,28 @@
 # Quickstart — Figma Harness Manual E2E
 
-> **Status: Task 15 in progress — see §0.**
-> This document is produced by plan Task 14 as a runnable draft. It is
-> validated against a real Figma session in Task 15 (`spec.md` SC-020/023/025).
+> **Status: Task 15 COMPLETE (2026-08-17) — see §0.**
 
 ## 0. Validation status (2026-08-17 audit session)
 
-Verified offline (no Figma canvas required), against `packages/harness/dist/index.js`
-over MCP stdio (fresh process each call):
+**Live pass done.** With the Figma desktop plugin connected to the
+supervisor-owned bridge (port 3700, `~/.figma-bridge-mcp/pid`), the 5
+quickstart tasks ran end-to-end through the harness: `figma.task` → jcode
+worker → shared bridge → plugin, all `ok:true`, one attempt each
+(`packages/harness/e2e-live.mts`, transcript `e2e-live.out.log`; details in
+`tasks.md` T015). Created frame `#86:2` "Frame/Title" with title text
+`#86:3`, fill bound to token `bg/primary` with read-back verification, React
+codegen token-mapped; memory after `{ Task:6, Decision:6, Skill:8 }`;
+`figma.recall` returned Decision hits with `taskId` provenance.
+
+Earlier verification against `packages/harness/dist/index.js` over MCP stdio:
 
 - Tool surface = exactly `figma.task`, `figma.recall`, `figma.status` (FR-601).
-- `figma.status` → `{ Skill: 8, Task: 0, Decision: 0 }`, bridge
-  `connected:false` with the FR-620 reason — harness-control has no bridge
-  access of its own, by design.
+- `figma.status` → `{ Skill: 8, ... }`, bridge `connected:false` with the
+  FR-620 reason — harness-control has no bridge access of its own, by design
+  (the real plugin state is on the shared bridge `GET /health`).
 - `figma.recall("apply design tokens to a button component", k=3)` → 3 Skill
-  hits with provenance (`section: "3. Components before screens"` etc.) and
-  vector scores — FR-613/623 work cross-process after `npm run seed:skills`
-  (8 sections).
-- Earlier live-plugin runs are recorded in `e2e-live.out.log` (create_frame,
-  apply_fill + read-back, to_react round-tripped on a real file).
-
-Remaining blocker (only A):
-
-- **A — live canvas session**: requires the Figma desktop app + this repo's
-  plugin connected; not available in the audit session. Run §4 below when the
-  plugin is open. That is the only open item in Task 15.
+  hits with provenance and vector scores — FR-613/623 work cross-process
+  after `npm run seed:skills` (8 sections).
 
 **Blocker B (worker LLM path) — RESOLVED 2026-08-17**: `figma.task` now spawns
 the real worker end-to-end. With the pinned `.harness/llm.json`

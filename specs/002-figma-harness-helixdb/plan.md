@@ -300,8 +300,14 @@ modify root `package.json` workspaces, root `vitest.config.ts` include.
 
 **Files**: `specs/002-figma-harness-helixdb/quickstart.md`.
 
-- [ ] Seed skills; open Figma + plugin; run 5 real tasks; `figma.recall` a
+- [X] Seed skills; open Figma + plugin; run 5 real tasks; `figma.recall` a
   decision from a fresh session; verify main-session context flat.
+  **COMPLETE 2026-08-17** — 5/5 tasks `ok:true` via `figma.task`
+  (`wait:false` + `figma.status` polling) against a live file on the
+  supervisor-owned bridge; recall returned Decision hits with `taskId`
+  provenance; memory `{ Task:6, Decision:6, Skill:8 }`; summaries compact and
+  comparable (SC-020). Driver `packages/harness/e2e-live.mts` (v3). Evidence
+  in `tasks.md` T015 + `e2e-live.out.log`.
 
 ## Self-Review (spec coverage)
 

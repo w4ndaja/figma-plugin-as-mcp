@@ -119,9 +119,9 @@ Windows, jcode spawn + local embedder) BEFORE building the package.
   removed from the shared worker MCP set in `11ac580` — see T015 Blocker B).
   **Evidence**: `4f757e8`, `ee47d0e`, `6f0c03e`, `11ac580`; `.jcode/mcp.json`
   final state.
-- [ ] T015 Real-Figma manual E2E (SC-023/025): run the 5 quickstart tasks
+- [X] T015 Real-Figma manual E2E (SC-023/025): run the 5 quickstart tasks
   against a live file, recall a decision from a fresh session, flatness
-  spot-check. **IN PROGRESS — blocked**. Evidence so far:
+  spot-check. **COMPLETE 2026-08-17**. Evidence so far:
   - Earlier live runs (`e2e-live.out.log`): `create_frame` → `59:290/291`,
     `apply_fill` + read-back (`E2E/TokenFrame`), `to_react` codegen —
     round-tripped against the real plugin; produced `67b2f21` bridge
@@ -174,8 +174,31 @@ Windows, jcode spawn + local embedder) BEFORE building the package.
       `initialize` → `figma-bridge-client`, `tools/list` → 27 tools; first
       spawn `(spawned)` wrote pid 16052@3700, second spawn `(reused)` kept
       the same pid. Orphaned pre-split bridge (no pid file) was killed to
-      migrate ownership. **Remaining**: the live-Figma E2E itself (plugin +
-      desktop, SC-023/025 final gate).
+      migrate ownership.
+  - **Live E2E COMPLETE 2026-08-17** (driver `packages/harness/e2e-live.mts`
+    v3; transcript `e2e-live.out.log`). Against a real Figma file with the
+    plugin connected to the supervisor-owned bridge (port 3700), the 5
+    quickstart tasks ran through the full path harness `figma.task`
+    (`wait:false` + `figma.status` polling) → jcode worker → shared bridge
+    → plugin. All 5 `ok:true`, `attempts:1`, single task ids
+    3000/3002/3004/3006/3008:
+    1. Selection audit — read-only, no writes; bridge connected (latency
+       136ms); page empty at start.
+    2. Variables — 3 collections, 22 variables; color token names listed
+       (`bg/primary` #0d1117, etc.).
+    3. Created frame `#86:2` "Frame/Title" (480×87, vertical auto layout,
+       padding 24/8) + title text `#86:3` "Hello, Aion" (Inter 32/600).
+    4. Fill → `bg/primary` #0d1117 (was #161b22/bg/surface); read-back
+       verified the bind (SC-023 verify gate).
+    5. React/Tailwind codegen for `#86:2`, token-mapped (worker corrected the
+       raw codegen text fill to `text-[#e6edf3]` = `--text-primary`).
+    Memory after: `{ Task:6, Decision:6, Skill:8 }` (was 1/1/8).
+    `figma.recall("what frame structure did we build and why")` → Decision
+    hits `id:3005` (provenance `taskId:3004`) and `id:3007`
+    (`taskId:3006`) with scores — cross-process persistence against the
+    embedded HelixDB (SC-023/025). Summaries are compact and comparable
+    across read vs write vs codegen tasks (SC-020 flatness spot-check OK).
+    **T015 DONE.**
 
 ---
 
