@@ -1,10 +1,40 @@
 # Quickstart — Figma Harness Manual E2E
 
-> **Draft — final validation in Task 15.**
+> **Status: Task 15 in progress — see §0.**
 > This document is produced by plan Task 14 as a runnable draft. It is
 > validated against a real Figma session in Task 15 (`spec.md` SC-020/023/025).
-> Commands and exact tool names may shift as `packages/harness` lands (Tasks
-> 3-13); update this file during Task 15 with what actually ran.
+
+## 0. Validation status (2026-08-17 audit session)
+
+Verified offline (no Figma canvas required), against `packages/harness/dist/index.js`
+over MCP stdio (fresh process each call):
+
+- Tool surface = exactly `figma.task`, `figma.recall`, `figma.status` (FR-601).
+- `figma.status` → `{ Skill: 8, Task: 0, Decision: 0 }`, bridge
+  `connected:false` with the FR-620 reason — harness-control has no bridge
+  access of its own, by design.
+- `figma.recall("apply design tokens to a button component", k=3)` → 3 Skill
+  hits with provenance (`section: "3. Components before screens"` etc.) and
+  vector scores — FR-613/623 work cross-process after `npm run seed:skills`
+  (8 sections).
+- Earlier live-plugin runs are recorded in `e2e-live.out.log` (create_frame,
+  apply_fill + read-back, to_react round-tripped on a real file).
+
+Not yet validated (blocked):
+
+- **A — live canvas session**: requires the Figma desktop app + this repo's
+  plugin connected; not available in the audit session. Run §4 below when the
+  plugin is open.
+- **B — worker LLM path**: `jcode run --json -p openai-compatible` fails
+  immediately with provider `400` — `Invalid 'tools[30].function.name'` (tool
+  name must match `^[a-zA-Z0-9_-]+$`; the worker-facing MCP tools are
+  dot-named, e.g. `figma.task`, `memory.context`). `figma.task` cannot spawn a
+  worker until this is resolved (rename worker-facing tools via the spec
+  workflow, or sanitize names at the provider/jcode layer).
+
+Until B is resolved, `figma.task` returns an MCP request timeout (the worker
+process errors on the provider call). Track both blockers in
+[`tasks.md`](./tasks.md) T015.
 
 This quickstart walks a full manual pass: install, seed skills, open the
 Figma plugin, run 5 real tasks through the harness, recall a decision from a
