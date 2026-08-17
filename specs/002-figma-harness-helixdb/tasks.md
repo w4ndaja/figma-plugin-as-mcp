@@ -215,11 +215,17 @@ Windows, jcode spawn + local embedder) BEFORE building the package.
 - Suite status (after `755674e`): `npm test` 18 files — 137 passed, 1 skipped;
   `npm run typecheck` green; `npm run build:{server,plugin,harness}` green.
 - Known follow-ups:
-  1. `src/tools/active.ts` (non-blocking task state + status polling) is
-     committed but NOT yet wired — `tools/task.ts` still awaits `runWorker`
-     synchronously.
-  2. Production embedder is currently pinned to `TestEmbedder` via
-     `<repo>/.harness/llm.json` (`"embedder": "test"`); SC-023 quality with
-     `LocalEmbedder` is unverified live.
-  3. Task 15 blockers A/B above must be resolved to close the feature.
+  1. ~~`src/tools/active.ts` NOT wired~~ RESOLVED in `9bb954a`: `task.ts`
+     `wait:false` runs the worker detached and records start/finish/fail via
+     `active.ts`; the main session polls `figma.status` for the `active` run.
+  2. Embedder pin: `<repo>/.harness/llm.json` still says `"embedder": "test"`
+     (file is gitignored — local config only). `packages/harness/
+     verify-embedder.mts` comparison (2026-08-17) showed LocalEmbedder ranking
+     is not clearly better than TestEmbedder on 5 seeded-skill queries — see
+     research.md R6. Keep the pin until a semantic-quality pass. Note:
+     `worker/run.ts` always defaults to `TestEmbedder` for Task/Decision
+     persistence while `index.ts`/`memory-entry.ts`/`seed.ts` default to
+     `LocalEmbedder`, so removing the pin without aligning that default mixes
+     vector spaces.
+  3. ~~Task 15 blockers A/B~~ RESOLVED — T015 COMPLETE (see ledger entry).
 - Commit after each task or logical group (repo convention).

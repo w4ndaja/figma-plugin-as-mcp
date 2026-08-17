@@ -98,3 +98,32 @@ build* are version/API specifics to confirm when implementation starts.
   vectors on `Decision.text`, `Task.brief`, `Skill.text`, `Node.name`.
 - skills.md is seeded once as `Skill` nodes; workers retrieve relevant excerpts
   via recall instead of loading the whole file into context.
+## R6. Embedder quality comparison (2026-08-17)
+
+- **Why**: SC-023 recall quality with `LocalEmbedder` was unverified; the
+  production pin `.harness/llm.json` still says `"embedder": "test"`.
+- **Method** (`packages/harness/verify-embedder.mts`, kept for re-runs): two
+  fresh HelixDB stores, same 8 `skills.md` sections seeded, same 5 semantic
+  queries, `recall(q, { k: 3 })`. Both embedders are 384-dim.
+- **Result**:
+  - `TestEmbedder` (hash-derived, no semantics): top hits are noise
+    ("apply design tokens to a button component" → `7. Limits` first).
+  - `LocalEmbedder` (HF all-MiniLM-L6-v2): scores are flatter (0.6-2.9) and
+    ranking is not clearly semantic either - "which colors and radii come
+    from the token library" ranked the correct section (`2. Foundations:
+    tokens & theming`) only 3rd (0.693) behind `3. Components before
+    screens` (2.271) and `6. Verification gates` (2.196).
+- **Findings**:
+  1. LocalEmbedder does not yet demonstrate clearly-better recall on these
+     seeded skills; the sections are short and share vocabulary, so vector
+     ranking is noisy. Keep the `"embedder": "test"` pin (hermetic, fast)
+     until a deliberate semantic-quality pass (richer seeded text or a
+     better retrieval hybrid).
+  2. Default inconsistency: `worker/run.ts` always defaults to `TestEmbedder`
+     for Task/Decision persistence, while `index.ts`, `memory-entry.ts`, and
+     `seed.ts` default to `LocalEmbedder`. With the pin in place everything is
+     TestEmbedder space (consistent). Removing the pin without aligning
+     `run.ts` would store Task/Decision vectors in a different space than
+     recall queries - fix the default or pass the embedder through before
+     un-pinning.
+- **Action**: pin stays; revisit when a semantic-quality pass is scoped.
