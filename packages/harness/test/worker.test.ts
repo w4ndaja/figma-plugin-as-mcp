@@ -302,6 +302,22 @@ describe.skipIf(!helixOk)("worker orchestration (Task 10)", () => {
     }
   });
 
+  it("works with an empty brief (skips recall instead of sending a blank query)", async () => {
+    const store = await openWorkerMem();
+    try {
+      await store.seedSkills("## Tokens\napply design tokens to the hero card");
+
+      const ws = await assembleWorkingSet({ store, brief: "   " });
+
+      expect(ws.text).toContain("## Skills");
+      expect(ws.text).toContain("(none)");
+      expect(ws.text).toContain("## Prior decisions");
+      expect(ws.chars).toBeLessThanOrEqual(WORKING_SET_MAX_CHARS);
+    } finally {
+      await store.close();
+    }
+  });
+
   it("enforces the working-set cap (~8k chars) even with oversized inputs", async () => {
     const store = await openWorkerMem();
     try {

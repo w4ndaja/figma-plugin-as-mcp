@@ -75,9 +75,12 @@ export async function assembleWorkingSet(options: WorkingSetOptions): Promise<Wo
   const { store, brief } = options;
   // Recall a slightly wider pool than the top-3 excerpt count so non-Skill
   // noise (Nodes/Decisions that match the brief) cannot crowd out the skills.
+  // An empty brief has no query to rank by, so skip recall (skills stay empty)
+  // instead of sending a blank query to the store.
+  const query = brief.trim();
   const [ctx, hits] = await Promise.all([
     store.context(options.fileRef),
-    store.recall(brief, { k: SKILL_EXCERPTS_MAX * 3 }),
+    query.length > 0 ? store.recall(brief, { k: SKILL_EXCERPTS_MAX * 3 }) : Promise.resolve([]),
   ]);
 
   const skillExcerpts = hits

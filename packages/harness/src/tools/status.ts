@@ -40,7 +40,7 @@ export async function countNodesByLabel(store: MemoryStore): Promise<MemoryCount
   const httpCounts = (store as unknown as {
     countNodesByLabel?: () => Promise<MemoryCounts>;
   }).countNodesByLabel;
-  if (httpCounts) return httpCounts();
+  if (httpCounts) return httpCounts.call(store);
   const client = (store as unknown as { client?: Client }).client;
   if (client) {
     const byLabel: Partial<Record<NodeLabel, number>> = {};
