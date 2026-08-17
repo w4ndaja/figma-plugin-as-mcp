@@ -14,12 +14,17 @@ fresh machine. It is the setup counterpart of
 | `codebase-memory-mcp` | Structural code graph ("who calls X", architecture, impact) | `~/.jcode/mcp.json` (`shared: true`) + `~/.claude.json` top-level `mcpServers` | `search_graph`, `trace_path`, `get_code_snippet`, `get_architecture`, `detect_changes`, `query_graph` |
 | `lsp` | Live TypeScript language server (hover, completions, diagnostics, code actions) | `~/.jcode/mcp.json` (`shared: true`) + lsp-mcp bridge + this repo's `typescript-language-server` devDependency | `start_lsp`, `open_document`, `get_info_on_location`, `get_completions`, `get_diagnostics`, `get_code_actions` |
 | `obscura` | Headless browser (docs, scraping, screenshots, rendered-state checks) | `~/.jcode/mcp.json` (`shared: true`) | `browser_navigate`, `browser_markdown`, `browser_search`, `browser_evaluate`, `browser_screenshot` |
-| `figma-harness` | Figma read/write/codegen via detached harness (main session's only Figma surface) | `packages/harness` harness-control MCP server (stdio); `figma-mcp-bridge` stays configured for worker processes only (FR-620) | `figma.task`, `figma.recall`, `figma.status` |
+| `figma-mcp` | Figma read/write/codegen + memory + harness in one entry (thin client over the bridge singleton) | `packages/server/dist/mcp.js` (stdio); `.jcode/mcp.json` `figma-mcp` entry; the bridge singleton owns plugin port 3700 + HelixDB (FR-610/620) | `get_variables`, `create_frame`, `to_react`, `memory.recall`, `figma.task`, `figma.recall`, `figma.status`, `ping` (33 tools) |
 
-`figma-mcp-bridge` (the plugin-to-MCP bridge this repo builds) is no longer in
-the main session's routing set. The main session talks to Figma only through
-`figma-harness`: each `figma.task` spawns a stateless worker that connects to
-the bridge, so Figma tool results never enter the main conversation (FR-620).
+The repo's Figma surface is **one MCP server**: `figma-mcp`
+(`packages/server/dist/mcp.js`) registers the figma tools, the capped memory
+tools, and the harness tools (`figma.task`/`figma.recall`/`figma.status`) in a
+single stdio process. It is always a thin client over the detached bridge
+singleton (`packages/server/dist/index.js`), which is the only process that
+binds the plugin port (3700) or opens HelixDB. `ensureBridge()` reuses a live
+bridge or revives a stale one, so every process — main session and worker —
+talks to the same singleton. The bridge auto-ingests every figma tool result
+into HelixDB (GraphRecorder).
 
 `mt5-trading` is intentionally **excluded** from routing (see the
 `/tool-routing` skill). `browseros` is also registered globally in the same
@@ -37,8 +42,8 @@ ledger (`specs/<feature>/{spec,plan,tasks,research}.md`). Constitution
 
 **Always load `/tool-routing` before calling any provider tool.** It is the
 decision-first router: code questions → `codebase-memory` then `lsp`; anything
-over HTTP → `obscura`; design work → `figma-harness`
-(`figma.task`/`figma.recall`/`figma.status`).
+over HTTP → `obscura`; design work → `figma-mcp`
+(figma read/write/codegen, `memory.*`, `figma.task`/`figma.recall`/`figma.status`).
 
 - Repo copy: `.claude/skills/tool-routing/SKILL.md`
 - User copy (loaded globally by the harness): `~/.jcode/skills/tool-routing/SKILL.md` (identical)
@@ -121,7 +126,7 @@ npm install           # installs typescript-language-server (devDependency)
 ### 4. Verify the wiring
 
 ```text
-mcp list                              # codebase-memory-mcp, lsp, obscura, figma-harness Connected; figma-mcp-bridge appears only inside worker processes (FR-620)
+mcp list                              # codebase-memory-mcp, lsp, obscura, figma-mcp Connected (33 tools: figma.*, memory.*, figma.task/recall/status)
 skill list                            # /tool-routing and /codebase-memory present
 skill load tool-routing               # routing skill loads cleanly
 ```
@@ -159,25 +164,38 @@ Gotchas: `query_graph` caps at 200 rows; `trace_path` needs exact names — run
 Limitation (v0.2.0): no HTTP POST form navigation — use GET flows or
 `browser_evaluate`-driven navigation.
 
-### figma-harness (detached Figma surface)
+### figma-mcp (Figma surface — consolidated)
 
-1. `figma.status` — plugin connected (bridge ping), last task, memory node counts.
-2. `figma.task(brief, fileRef?)` — spawn the worker, get the canonical summary
+1. `ping` — bridge + plugin connectivity and latency.
+2. `get_variables` / `get_components` / `get_selection` — read the file; results
+   are auto-ingested into HelixDB by the bridge (GraphRecorder).
+3. `memory.context` / `memory.recall` — bounded working set / semantic recall.
+4. `figma.status` — plugin connected (bridge ping), last task, memory node counts.
+5. `figma.task(brief, fileRef?)` — spawn the worker, get the canonical summary
    `{ ok, summary, nodeHandles, cost, contextBytes }`. All reads/writes happen
-   worker-side against `figma-mcp-bridge`.
-3. `figma.recall(question)` — compact memory hits with provenance.
+   worker-side against the same bridge singleton.
+6. `figma.recall(question)` — compact memory hits with provenance.
 
-The bridge itself is reachable only from worker processes; see the [Figma
-harness](#figma-harness-detached--feature-002) section below.
+Every call forwards over the bridge's loopback HTTP surface (`POST /dispatch`,
+`/memory/*`); see the [Figma surface](#figma-surface-consolidated) section below.
 
-## Figma harness (detached — feature 002)
+## Figma surface (consolidated)
 
-`figma-harness` (harness-control, `packages/harness`) is the **only** Figma
-surface in the main LLM session. It exposes three tools:
+The Figma surface is one consolidated MCP server, `figma-mcp`
+(`packages/server/src/mcp.ts`, built to `packages/server/dist/mcp.js`), which
+registers three tool groups on a single stdio server:
+
+| Group | Tools | Notes |
+|-------|-------|-------|
+| figma tools | `get_selection`, `get_design_context`, `get_variables`, `create_frame`, `batch_run`, `to_react`, ... | Thin client forwarding to the bridge's `POST /dispatch` |
+| memory tools | `memory.context`, `memory.record`, `memory.recall` | Capped working set / persist / recall over `/memory/*` |
+| harness tools | `figma.task`, `figma.recall`, `figma.status` | Worker spawn, semantic recall, status |
+
+The harness tools:
 
 | Tool | Purpose |
 |------|---------|
-| `figma.task(brief, fileRef?)` | Spawn a stateless worker, await the canonical summary `{ ok, summary, nodeHandles, cost, contextBytes }`, return only that. The main session never sees Figma tool results (FR-620/621/622). |
+| `figma.task(brief, fileRef?)` | Spawn a stateless worker, await the canonical summary `{ ok, summary, nodeHandles, cost, contextBytes }`, return only that. Use for long design briefs; direct figma tools stay available for quick, interactive reads/writes. |
 | `figma.recall(question, k?)` | Compact memory hits with provenance (what/where/when/why) from HelixDB (FR-623). |
 | `figma.status()` | Plugin connected (worker-side bridge ping), last task, memory node counts. |
 
@@ -193,9 +211,10 @@ How it runs:
   sections, embeds locally, and writes idempotent `Skill` nodes (plan Task 7).
 - **Offline guarantee**: zero outbound calls; embeddings are computed locally;
   all memory lives on disk (SC-024).
-- **Bridge access**: `figma-mcp-bridge` is configured only inside worker
-  processes spawned by the harness. The main session has no bridge tools
-  registered (FR-620).
+- **Bridge access**: the detached bridge singleton owns the plugin port (3700)
+  and the HelixDB connection. Every figma-mcp process — main session and worker
+  — is a thin client over its loopback HTTP surface, so the port and the DB
+  have exactly one owner (FR-610/620).
 
 See [HARNESS.md](./HARNESS.md) for the full architecture and run guide.
 

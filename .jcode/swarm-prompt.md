@@ -34,9 +34,11 @@ decision-first router for this workspace:
   screenshots, rendered-state checks) → `obscura` (`browser_navigate`,
   `browser_markdown`, `browser_search`, `browser_evaluate`,
   `browser_screenshot`).
-- **Figma read/write/codegen** (this project's product) →
-  `figma-mcp-bridge` (`get_design_context`, `get_variables`, `create_frame`,
-  `batch_run`, `to_react`).
+- **Figma read/write/codegen + memory + harness** (this project's product) →
+  `figma-mcp` (`get_design_context`, `get_variables`, `create_frame`,
+  `batch_run`, `to_react`, `memory.recall`, `figma.task`). Every figma-mcp
+  process is a thin client over the bridge singleton (plugin port + HelixDB
+  owned once), so main session and workers share the same surface.
 - `mt5-trading` is intentionally excluded — never call it.
 - `browseros` is registered globally but is not part of this project's routing
   set — prefer `obscura`.

@@ -17,21 +17,27 @@ construction**: per iteration it sees only a canonical summary
 
 ```mermaid
 flowchart LR
-    M[Main LLM session] -->|figma.task / figma.recall / figma.status| H[harness-control<br/>packages/harness]
-    H -->|spawn, jcode run --json| W[Stateless worker<br/>context bounded + discarded]
-    W -->|reads/writes| B[figma-mcp-bridge<br/>plugin server]
-    W -->|persists Task/Decision + embeddings| D[(HelixDB<br/>.harness/data<br/>embedded disk)]
-    H -->|recall| D
-    M -.->|never| B
+    M[Main LLM session] -->|figma-mcp: figma.* + memory.* + figma.task/recall/status| F[figma-mcp<br/>one MCP entry]
+    F -->|HTTP loopback| B[Bridge singleton<br/>owns plugin port 3700 + HelixDB]
+    B -->|plugin| P[Figma plugin]
+    F -->|spawn, jcode run --json| W[Stateless worker<br/>context bounded + discarded]
+    W -->|same figma-mcp entry| F
+    B -->|persists Task/Decision + embeddings| D[(HelixDB<br/>.harness/data<br/>embedded disk)]
 ```
 
-- The **main session** has only `figma-harness` registered. It never sees
-  Figma tool results (FR-620).
+- The **main session** has one consolidated entry, `figma-mcp`, registering the
+  figma tools, the memory tools, and the harness tools on a single server. Every
+  call forwards over the bridge's loopback HTTP surface, so Figma results do
+  enter the main conversation (the consolidation deliberately supersedes
+  FR-620's "main session never sees the bridge" split) and are auto-ingested
+  into HelixDB by the bridge (GraphRecorder).
 - Each `figma.task` spawns a **stateless worker** (`LlmCpu` impl A today, via
   `jcode run --json`). The worker's context is bounded and discarded after the
   task; a direct-provider daemon (impl B) is deferred behind the `LlmCpu` seam.
-- The **worker** connects to `figma-mcp-bridge` (the plugin server, reachable
-  only inside worker processes) and to embedded HelixDB memory on disk.
+- The **worker** boots with the repo's `.jcode/mcp.json`, which points back at
+  the same `figma-mcp` entry; its figma-mcp instance reuses the running bridge
+  singleton, so no process ever binds the plugin port or opens HelixDB except
+  the detached bridge (FR-610/620).
 - **HelixDB** (`Client.embedded`, `kind: "disk"`, root `.harness/data`) stores
   the design graph, skills, tasks, and decisions. No Docker, no external
   service (FR-610, SC-024).
@@ -71,23 +77,24 @@ flowchart LR
 - CI gate: 20 sequential tasks assert every summary is within schema caps and
   `contextBytes` does not grow (`test/flatness.test.ts`, SC-021/022).
 
-## Running harness-control as an MCP server
+## Running the Figma surface as an MCP server
 
-harness-control is a stdio MCP server built from `packages/harness`
-(`src/index.ts`):
+The consolidated `figma-mcp` entry is a stdio MCP server built from
+`packages/server/src/mcp.ts` (all tool groups on one server; the bridge
+singleton is spawned/revived automatically via `ensureBridge`):
 
 ```bash
-npm install                 # workspace deps (harness is part of the repo workspaces)
-npm run build:harness       # compile the package
-node packages/harness/dist/index.js   # stdio MCP server
+npm install                 # workspace deps
+npm run build:server        # builds dist/index.js (bridge) + dist/mcp.js (entry)
+node packages/server/dist/mcp.js   # stdio MCP server
 ```
 
 Register it like any other shared provider (e.g. in `~/.jcode/mcp.json` with
-`shared: true`, or harness-managed for this repo), then:
+`shared: true`), then:
 
 ```text
-mcp list                    # figma-harness should appear Connected
-skill load tool-routing     # routes design work → figma-harness
+mcp list                    # figma-mcp should appear Connected (33 tools)
+skill load tool-routing     # routes design work → figma-mcp
 ```
 
 ## Seed
