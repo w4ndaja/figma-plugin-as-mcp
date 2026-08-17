@@ -194,11 +194,15 @@ export async function recallTool(
   };
 }
 
-/** Wire the three capped tools into a `figma-memory` McpServer. */
-export function createMemoryMcpServer(options: MemoryMcpOptions): McpServer {
+/**
+ * Register the three capped memory tools onto an existing McpServer. The
+ * consolidated `figma-mcp` entry registers them alongside the figma tools and
+ * the harness tools on one server; `createMemoryMcpServer` is the standalone
+ * (legacy) wrapper for a dedicated `figma-memory` server.
+ */
+export function registerMemoryTools(server: McpServer, options: MemoryMcpOptions): void {
   const { store } = options;
   const embedder = options.embedder ?? new TestEmbedder();
-  const server = new McpServer({ name: "figma-memory", version: "0.1.0" });
 
   server.registerTool(
     "memory.context",
@@ -243,7 +247,12 @@ export function createMemoryMcpServer(options: MemoryMcpOptions): McpServer {
     },
     async (args) => toContent(await recallTool(store, (args ?? {}) as RecallToolArgs)),
   );
+}
 
+/** Wire the three capped tools into a standalone `figma-memory` McpServer. */
+export function createMemoryMcpServer(options: MemoryMcpOptions): McpServer {
+  const server = new McpServer({ name: "figma-memory", version: "0.1.0" });
+  registerMemoryTools(server, options);
   return server;
 }
 

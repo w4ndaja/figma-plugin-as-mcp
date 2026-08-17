@@ -5,5 +5,6 @@
  */
 export * from "./store.js";
 export { openHelixMemory, HelixMemoryStore, defaultDataDir, splitSections } from "./helix.js";
+export { HttpBridge, HttpMemoryStore, harnessBridgeEntry } from "./http-client.js";
 export { NODE_LABELS, type NodeLabel } from "./schema.js";
 export type { Embedder } from "./embed.js";

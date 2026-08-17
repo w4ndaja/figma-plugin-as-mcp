@@ -3,11 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "main": "src/index.ts",
+  "main": "./src/memory/index.ts",
   "exports": {
-    ".": "./src/index.ts",
     "./memory": "./src/memory/index.ts",
-    "./memory/embed": "./src/memory/embed.js"
+    "./memory/embed": "./src/memory/embed.js",
+    "./memory-mcp": "./src/memory-mcp.ts",
+    "./tools": "./src/tools/helpers.ts",
+    "./llm/jcode": "./src/llm/jcode.ts"
   },
   "scripts": {
     "test": "vitest run",
