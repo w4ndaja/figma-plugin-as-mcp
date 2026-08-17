@@ -21,6 +21,7 @@ import { NODE_LABELS, type NodeLabel } from "../memory/schema.js";
 import type { MemoryHit, MemoryStore } from "../memory/store.js";
 import { clip } from "../worker/summarize.js";
 import { err, ok, register, type Bridge, type HarnessDeps } from "./helpers.js";
+import { getActiveRun } from "./active.js";
 
 export interface MemoryCounts {
   /** Node count per schema label (labels with zero nodes are present as 0). */
@@ -107,7 +108,10 @@ export function registerStatus(server: McpServer, deps: HarnessDeps): void {
         deps.store.context(),
       ]);
       const lastTask = ctx.tasks[0] ? renderTask(ctx.tasks[0]) : null;
-      return ok({ bridge, lastTask, memory });
+      // In-process state of the most recent detached (wait:false) run so the
+      // main session can poll running -> finished/failed (src/tools/active.ts).
+      const active = getActiveRun();
+      return ok({ bridge, lastTask, memory, active });
     },
   );
 }

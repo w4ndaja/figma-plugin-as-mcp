@@ -288,4 +288,40 @@ describe.skipIf(!helixOk)("figma.task runs the worker (FR-622)", () => {
       await store.close();
     }
   }, 30_000);
+
+  it("wait:false starts detached and figma.status reports the finished summary", async () => {
+    const { server, store } = await makeHarness(new MockBridge(true));
+    try {
+      const res = await call(server, "figma.task", {
+        brief: "detached run",
+        wait: false,
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) throw new Error("expected success");
+      const data = res.data as { started: boolean; at: string | null; poll: string };
+      expect(data.started).toBe(true);
+      expect(data.at).toBeTruthy();
+      expect(data.poll).toBe("figma.status");
+
+      // FakeLlmCpu resolves immediately; poll until the detached run finishes.
+      let active: {
+        running: boolean;
+        summary: { summary?: string } | null;
+        error: string | null;
+      } = { running: true, summary: null, error: null };
+      for (let i = 0; i < 50; i++) {
+        const s = await call(server, "figma.status", {});
+        expect(s.ok).toBe(true);
+        if (!s.ok) throw new Error("expected success");
+        active = (s.data as { active: typeof active }).active;
+        if (!active.running) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      expect(active.running).toBe(false);
+      expect(active.summary).toMatchObject({ summary: { summary: "ok" } });
+      expect(active.error).toBeNull();
+    } finally {
+      await store.close();
+    }
+  }, 30_000);
 });
