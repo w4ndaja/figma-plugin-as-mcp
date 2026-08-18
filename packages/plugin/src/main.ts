@@ -1,4 +1,4 @@
-import { DEFAULT_PORT, PROTOCOL_VERSION } from "@figma-free-mcp/contracts";
+import { DEFAULT_PORT, PROTOCOL_VERSION } from "@figma-free-mcp/contracts/protocol";
 import { BridgeClient } from "./bridge/client";
 import { getPageChildren, readMetadata, readNodeById, readScreenshot, readSelection } from "./figma/read";
 import { getComponents, getStyles, getVariables } from "./figma/variables";

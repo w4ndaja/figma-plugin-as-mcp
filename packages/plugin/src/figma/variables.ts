@@ -1,4 +1,4 @@
-import type { VariableMapping } from "@figma-free-mcp/contracts";
+import type { VariableMapping } from "@figma-free-mcp/contracts/protocol";
 
 const kebab = (name: string) =>
   name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase().replace(/[^a-z0-9-]+/g, "-");

@@ -1,4 +1,4 @@
-import type { AutoLayout, Paint, RGB } from "@figma-free-mcp/contracts";
+import type { AutoLayout, Paint, RGB } from "@figma-free-mcp/contracts/protocol";
 
 function rgb(figmaColor: RGB) {
   return { r: figmaColor.r, g: figmaColor.g, b: figmaColor.b };

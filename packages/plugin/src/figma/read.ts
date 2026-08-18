@@ -3,7 +3,7 @@ import type {
   DesignContext,
   Effect,
   Paint,
-} from "@figma-free-mcp/contracts";
+} from "@figma-free-mcp/contracts/protocol";
 
 // Minimal structural node shape consumed by the pure normalizer — unit-testable without Figma.
 export type DesignSourceNode = {

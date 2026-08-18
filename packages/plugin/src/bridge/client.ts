@@ -6,7 +6,7 @@ import {
   type RegisterMessage,
   type RequestMessage,
   type ResultMessage,
-} from "@figma-free-mcp/contracts";
+} from "@figma-free-mcp/contracts/protocol";
 
 // ponytail: Figma's plugin sandbox has no `WebSocket` global, so the bridge runs
 // over HTTP long-poll: POST /register, then GET /next (server holds until a
